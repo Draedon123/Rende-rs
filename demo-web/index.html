@@ -6,6 +6,8 @@
     <title>Rende Web Demo</title>
   </head>
   <body>
+    <canvas id="canvas"></canvas>
+
     <script defer>
       (async () => {
         const BASE_PATH = "./";
@@ -15,5 +17,18 @@
         await wasmModule.default();
       })();
     </script>
+
+    <style>
+      body {
+        margin: 0;
+        background-color: #000;
+        overflow: hidden;
+      }
+
+      canvas#canvas {
+        width: 100vw;
+        height: 100vh;
+      }
+    </style>
   </body>
 </html>

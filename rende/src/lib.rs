@@ -108,7 +108,7 @@ impl ApplicationHandler<State> for App {
       let document = window.document().unwrap_throw();
       let canvas = document
         .get_element_by_id(CANVAS_ID)
-        .unwrap_throw()
+        .expect_throw(&format!("Could not find canvas with id \"{CANVAS_ID}\""))
         .unchecked_into();
 
       window_attributes = window_attributes.with_canvas(Some(canvas));
