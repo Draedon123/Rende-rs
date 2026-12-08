@@ -20,6 +20,8 @@ pub struct State {
   queue: wgpu::Queue,
   config: wgpu::SurfaceConfiguration,
   is_surface_configured: bool,
+  render_pipeline: wgpu::RenderPipeline,
+
   window: Arc<Window>,
 }
 
@@ -85,12 +87,62 @@ impl State {
       color_space: wgpu::SurfaceColorSpace::Auto,
     };
 
+    let shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
+      label: Some("Shader"),
+      source: wgpu::ShaderSource::Wgsl(include_str!("shader.wgsl").into()),
+    });
+
+    let render_pipeline = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+      label: Some("Render Pipeline"),
+      layout: Some(
+        &device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
+          label: Some("Render Pipeline Layout"),
+          bind_group_layouts: &[],
+          immediate_size: 0,
+        }),
+      ),
+      vertex: wgpu::VertexState {
+        module: &shader,
+        entry_point: Some("vs_main"),
+        compilation_options: wgpu::PipelineCompilationOptions::default(),
+        buffers: &[],
+      },
+      fragment: Some(wgpu::FragmentState {
+        module: &shader,
+        entry_point: Some("fs_main"),
+        compilation_options: wgpu::PipelineCompilationOptions::default(),
+        targets: &[Some(wgpu::ColorTargetState {
+          format: config.format,
+          blend: Some(wgpu::BlendState::REPLACE),
+          write_mask: wgpu::ColorWrites::ALL,
+        })],
+      }),
+      primitive: wgpu::PrimitiveState {
+        topology: wgpu::PrimitiveTopology::TriangleList,
+        strip_index_format: None,
+        front_face: wgpu::FrontFace::Ccw,
+        cull_mode: Some(wgpu::Face::Back),
+        unclipped_depth: false,
+        polygon_mode: wgpu::PolygonMode::Fill,
+        conservative: false,
+      },
+      depth_stencil: None,
+      multisample: wgpu::MultisampleState {
+        count: 1,
+        mask: !0,
+        alpha_to_coverage_enabled: false,
+      },
+      multiview_mask: None,
+      cache: None,
+    });
+
     Ok(Self {
       surface,
       device,
       queue,
       config,
       is_surface_configured: false,
+      render_pipeline,
       window,
     })
   }
@@ -143,7 +195,7 @@ impl State {
         label: Some("Render Encoder"),
       });
 
-    let render_pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
+    let mut render_pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
       label: Some("Render Pass"),
       color_attachments: &[Some(wgpu::RenderPassColorAttachment {
         view: &view,
@@ -164,6 +216,9 @@ impl State {
       timestamp_writes: None,
       multiview_mask: None,
     });
+
+    render_pass.set_pipeline(&self.render_pipeline);
+    render_pass.draw(0..3, 0..1);
 
     drop(render_pass);
 
