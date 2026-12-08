@@ -10,9 +10,7 @@
 
     <script defer>
       (async () => {
-        const BASE_PATH = "./";
-
-        const wasmModule = await import(`${BASE_PATH}/demo.js`);
+        const wasmModule = await import(`./static/demo.js`);
 
         await wasmModule.default();
       })();
