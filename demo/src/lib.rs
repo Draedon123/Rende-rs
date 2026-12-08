@@ -1,5 +1,5 @@
 #[cfg(target_arch = "wasm32")]
-use rende_rs::App;
+use rende_rs::app::App;
 
 #[cfg(target_arch = "wasm32")]
 use wasm_bindgen::prelude::*;
