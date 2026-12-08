@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Rende Web Demo</title>
+  </head>
+  <body>
+    <script defer>
+      (async () => {
+        const BASE_PATH = "./";
+
+        const wasmModule = await import(`${BASE_PATH}/demo.js`);
+
+        await wasmModule.default();
+      })();
+    </script>
+  </body>
+</html>
