@@ -1,5 +1,6 @@
 use std::sync::Arc;
 
+use wgpu::util::DeviceExt;
 use winit::{
   application::ApplicationHandler,
   event::*,
@@ -14,6 +15,8 @@ use wasm_bindgen::prelude::*;
 #[cfg(target_arch = "wasm32")]
 use winit::platform::web::EventLoopExtWebSys;
 
+use crate::primitives::Cube;
+
 pub struct State {
   surface: wgpu::Surface<'static>,
   device: wgpu::Device,
@@ -21,6 +24,8 @@ pub struct State {
   config: wgpu::SurfaceConfiguration,
   is_surface_configured: bool,
   render_pipeline: wgpu::RenderPipeline,
+  vertex_buffer: wgpu::Buffer,
+  num_vertices: u32,
 
   window: Arc<Window>,
 }
@@ -87,6 +92,15 @@ impl State {
       color_space: wgpu::SurfaceColorSpace::Auto,
     };
 
+    let mut cube_mesh = Cube::default();
+    cube_mesh.vertices = cube_mesh.vertices.iter().map(|pos| pos * 0.25).collect();
+
+    let vertex_buffer = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
+      label: Some("Vertex Buffer"),
+      contents: bytemuck::cast_slice(&cube_mesh.vertices),
+      usage: wgpu::BufferUsages::VERTEX,
+    });
+
     let shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
       label: Some("Shader"),
       source: wgpu::ShaderSource::Wgsl(include_str!("shader.wgsl").into()),
@@ -105,7 +119,15 @@ impl State {
         module: &shader,
         entry_point: Some("vs_main"),
         compilation_options: wgpu::PipelineCompilationOptions::default(),
-        buffers: &[],
+        buffers: &[Some(wgpu::VertexBufferLayout {
+          attributes: &[wgpu::VertexAttribute {
+            format: wgpu::VertexFormat::Float32x3,
+            offset: 0,
+            shader_location: 0,
+          }],
+          array_stride: size_of::<f32>() as u64 * 3,
+          step_mode: wgpu::VertexStepMode::Vertex,
+        })],
       },
       fragment: Some(wgpu::FragmentState {
         module: &shader,
@@ -143,6 +165,8 @@ impl State {
       config,
       is_surface_configured: false,
       render_pipeline,
+      vertex_buffer,
+      num_vertices: cube_mesh.vertices.len() as u32 / 3,
       window,
     })
   }
@@ -218,7 +242,8 @@ impl State {
     });
 
     render_pass.set_pipeline(&self.render_pipeline);
-    render_pass.draw(0..3, 0..1);
+    render_pass.set_vertex_buffer(0, self.vertex_buffer.slice(..));
+    render_pass.draw(0..self.num_vertices, 0..1);
 
     drop(render_pass);
 
