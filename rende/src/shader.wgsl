@@ -1,3 +1,5 @@
+@group(0) @binding(0) var<uniform> projection_view: mat4x4f;
+
 struct VertexInput {
   @location(0) position: vec3f,
 }
@@ -10,7 +12,7 @@ struct VertexOutput {
 fn vs_main(in: VertexInput) -> VertexOutput {
   var output: VertexOutput;
 
-  output.position = vec4f(in.position.xy, 0.0, 1.0);
+  output.position = projection_view * vec4f(in.position.xy, 2.0, 1.0);
 
   return output;
 }

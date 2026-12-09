@@ -1,5 +1,6 @@
-use std::sync::Arc;
+use std::{num::NonZeroU64, sync::Arc};
 
+use glam::Vec3;
 use wgpu::util::DeviceExt;
 use winit::{
   application::ApplicationHandler,
@@ -15,7 +16,7 @@ use wasm_bindgen::prelude::*;
 #[cfg(target_arch = "wasm32")]
 use winit::platform::web::EventLoopExtWebSys;
 
-use crate::primitives::Cube;
+use crate::{cameras, primitives::Cube};
 
 pub struct State {
   surface: wgpu::Surface<'static>,
@@ -24,7 +25,10 @@ pub struct State {
   config: wgpu::SurfaceConfiguration,
   is_surface_configured: bool,
   render_pipeline: wgpu::RenderPipeline,
+  bind_group: wgpu::BindGroup,
   vertex_buffer: wgpu::Buffer,
+  camera_buffer: wgpu::Buffer,
+  camera: cameras::PerspectiveCamera,
   num_vertices: u32,
 
   window: Arc<Window>,
@@ -101,9 +105,38 @@ impl State {
       usage: wgpu::BufferUsages::VERTEX,
     });
 
+    let camera = cameras::PerspectiveCamera::new(
+      60.0,
+      size.width as f32 / size.height as f32,
+      0.01,
+      100.0,
+      Vec3::ZERO,
+      Vec3::Z,
+      Vec3::Y,
+    );
+    let camera_buffer = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
+      label: Some("Camera Buffer"),
+      contents: bytemuck::cast_slice(&camera.projection_view_matrix().to_cols_array()),
+      usage: wgpu::BufferUsages::COPY_DST | wgpu::BufferUsages::UNIFORM,
+    });
+
     let shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
       label: Some("Shader"),
       source: wgpu::ShaderSource::Wgsl(include_str!("shader.wgsl").into()),
+    });
+
+    let bind_group_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
+      label: Some("Bind Group Layout 1"),
+      entries: &[wgpu::BindGroupLayoutEntry {
+        binding: 0,
+        visibility: wgpu::ShaderStages::VERTEX,
+        ty: wgpu::BindingType::Buffer {
+          ty: wgpu::BufferBindingType::Uniform,
+          has_dynamic_offset: false,
+          min_binding_size: None,
+        },
+        count: None,
+      }],
     });
 
     let render_pipeline = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
@@ -111,7 +144,7 @@ impl State {
       layout: Some(
         &device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
           label: Some("Render Pipeline Layout"),
-          bind_group_layouts: &[],
+          bind_group_layouts: &[Some(&bind_group_layout)],
           immediate_size: 0,
         }),
       ),
@@ -158,6 +191,19 @@ impl State {
       cache: None,
     });
 
+    let bind_group = device.create_bind_group(&wgpu::BindGroupDescriptor {
+      label: Some("Bind Group 1"),
+      layout: &bind_group_layout,
+      entries: &[wgpu::BindGroupEntry {
+        binding: 0,
+        resource: wgpu::BindingResource::Buffer(wgpu::BufferBinding {
+          buffer: &camera_buffer,
+          offset: 0,
+          size: NonZeroU64::new(16 * 4),
+        }),
+      }],
+    });
+
     Ok(Self {
       surface,
       device,
@@ -165,7 +211,10 @@ impl State {
       config,
       is_surface_configured: false,
       render_pipeline,
+      bind_group,
       vertex_buffer,
+      camera_buffer,
+      camera,
       num_vertices: cube_mesh.vertices.len() as u32 / 3,
       window,
     })
@@ -180,6 +229,18 @@ impl State {
 
     self.config.width = width.min(max_texture_dimension);
     self.config.height = height.min(max_texture_dimension);
+
+    self.camera.aspect_ratio = self.config.width as f32 / self.config.height as f32;
+
+    let queue = self.device.queue();
+
+    queue.write_buffer(
+      &self.camera_buffer,
+      0,
+      bytemuck::cast_slice(&self.camera.projection_view_matrix().to_cols_array()),
+    );
+
+    queue.submit([]);
 
     self.surface.configure(&self.device, &self.config);
     self.is_surface_configured = true;
@@ -243,11 +304,12 @@ impl State {
 
     render_pass.set_pipeline(&self.render_pipeline);
     render_pass.set_vertex_buffer(0, self.vertex_buffer.slice(..));
+    render_pass.set_bind_group(0, Some(&self.bind_group), &[]);
     render_pass.draw(0..self.num_vertices, 0..1);
 
     drop(render_pass);
 
-    self.queue.submit(std::iter::once(encoder.finish()));
+    self.queue.submit([encoder.finish()]);
     self.queue.present(surface_texture);
 
     Ok(())
