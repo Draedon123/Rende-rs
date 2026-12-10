@@ -1,4 +1,4 @@
-use glam::Mat4;
+use glam::{Mat4, Vec3};
 
 use crate::{cameras::Projection, ecs::Component, transforms::Transform};
 
@@ -28,5 +28,9 @@ impl Camera {
 
   pub fn projection_view_matrix(&self) -> Mat4 {
     self.projection_matrix() * self.view_matrix()
+  }
+
+  pub fn look_at(&mut self, target: Vec3) {
+    self.transform.look_at(target);
   }
 }

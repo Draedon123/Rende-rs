@@ -329,9 +329,7 @@ impl State {
         camera.transform.position += delta;
       }
 
-      camera.transform.rotation =
-        glam::camera::lh::view::look_at_quat(camera.transform.position, Vec3::ZERO, Vec3::Y)
-          .inverse();
+      camera.look_at(Vec3::ZERO);
     }
 
     if self.keyboard_manager.pressed(&KeyCode::Escape) {

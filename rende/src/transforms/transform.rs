@@ -26,6 +26,10 @@ impl Transform {
   pub fn model_matrix_unscaled(&self) -> Mat4 {
     Mat4::from_rotation_translation(self.rotation, self.position)
   }
+
+  pub fn look_at(&mut self, target: Vec3) {
+    self.rotation = glam::camera::lh::view::look_at_quat(self.position, target, Vec3::Y).inverse();
+  }
 }
 
 impl Default for Transform {
