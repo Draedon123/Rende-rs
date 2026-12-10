@@ -35,12 +35,21 @@ impl PerspectiveCamera {
 
   pub fn projection_matrix(&self) -> glam::Mat4 {
     // TODO: cache
-    glam::camera::lh::proj::directx::perspective(
-      self.vertical_fov_rad(),
-      self.aspect_ratio,
-      self.near,
-      self.far,
-    )
+
+    if self.far.is_finite() {
+      glam::camera::lh::proj::directx::perspective(
+        self.vertical_fov_rad(),
+        self.aspect_ratio,
+        self.near,
+        self.far,
+      )
+    } else {
+      glam::camera::lh::proj::directx::perspective_infinite(
+        self.vertical_fov_rad(),
+        self.aspect_ratio,
+        self.near,
+      )
+    }
   }
 
   pub fn view_matrix(&self) -> glam::Mat4 {

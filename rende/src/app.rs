@@ -110,7 +110,7 @@ impl State {
       60.0,
       size.width as f32 / size.height as f32,
       0.01,
-      100.0,
+      f32::INFINITY,
       Vec3::new(0.0, 0.0, -3.0),
       Vec3::Z,
       Vec3::Y,
