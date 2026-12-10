@@ -303,6 +303,20 @@ impl State {
       self.camera.position += delta;
       self.camera.target += delta;
     }
+
+    if self.keyboard_manager.pressed(&KeyCode::Space) {
+      let delta = SPEED * self.camera.up;
+
+      self.camera.position += delta;
+      self.camera.target += delta;
+    }
+
+    if self.keyboard_manager.pressed(&KeyCode::ShiftLeft) {
+      let delta = -SPEED * self.camera.up;
+
+      self.camera.position += delta;
+      self.camera.target += delta;
+    }
   }
 
   pub fn render(&mut self) -> anyhow::Result<()> {
