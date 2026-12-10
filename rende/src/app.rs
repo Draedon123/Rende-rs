@@ -40,6 +40,8 @@ pub struct State {
   world: World,
   camera: Entity,
 
+  last_frame: web_time::Instant,
+
   window: Arc<Window>,
 }
 
@@ -245,6 +247,7 @@ impl State {
       keyboard_manager: KeyboardManager::new(),
       world,
       camera,
+      last_frame: web_time::Instant::now(),
       window,
     })
   }
@@ -265,6 +268,8 @@ impl State {
 
   fn update(&mut self, event_loop: &winit::event_loop::ActiveEventLoop) {
     let camera = self.world.get_mut::<Camera>(&self.camera);
+    let now = web_time::Instant::now();
+    let dt_s = (now - self.last_frame).as_secs_f32();
 
     if let Some(camera) = camera {
       #[allow(irrefutable_let_patterns)]
@@ -283,12 +288,12 @@ impl State {
         queue.submit([]);
       }
 
-      const SPEED: f32 = 0.01;
+      let speed: f32 = 5.0 * dt_s;
       let forward = camera.transform.rotation.mul_vec3(Vec3::Z).normalize();
       if self.keyboard_manager.pressed(&KeyCode::KeyW)
         || self.keyboard_manager.pressed(&KeyCode::ArrowUp)
       {
-        let delta = SPEED * forward;
+        let delta = speed * forward;
 
         camera.transform.position += delta;
       }
@@ -296,7 +301,7 @@ impl State {
       if self.keyboard_manager.pressed(&KeyCode::KeyS)
         || self.keyboard_manager.pressed(&KeyCode::ArrowDown)
       {
-        let delta = -SPEED * forward;
+        let delta = -speed * forward;
 
         camera.transform.position += delta;
       }
@@ -304,7 +309,7 @@ impl State {
       if self.keyboard_manager.pressed(&KeyCode::KeyD)
         || self.keyboard_manager.pressed(&KeyCode::ArrowRight)
       {
-        let delta = -SPEED * forward.cross(Vec3::Y).normalize();
+        let delta = -speed * forward.cross(Vec3::Y).normalize();
 
         camera.transform.position += delta;
       }
@@ -312,19 +317,19 @@ impl State {
       if self.keyboard_manager.pressed(&KeyCode::KeyA)
         || self.keyboard_manager.pressed(&KeyCode::ArrowLeft)
       {
-        let delta = SPEED * forward.cross(Vec3::Y).normalize();
+        let delta = speed * forward.cross(Vec3::Y).normalize();
 
         camera.transform.position += delta;
       }
 
       if self.keyboard_manager.pressed(&KeyCode::Space) {
-        let delta = SPEED * Vec3::Y;
+        let delta = speed * Vec3::Y;
 
         camera.transform.position += delta;
       }
 
       if self.keyboard_manager.pressed(&KeyCode::ShiftLeft) {
-        let delta = -SPEED * Vec3::Y;
+        let delta = -speed * Vec3::Y;
 
         camera.transform.position += delta;
       }
@@ -335,6 +340,8 @@ impl State {
     if self.keyboard_manager.pressed(&KeyCode::Escape) {
       event_loop.exit();
     }
+
+    self.last_frame = now;
   }
 
   pub fn render(&mut self) -> anyhow::Result<()> {
