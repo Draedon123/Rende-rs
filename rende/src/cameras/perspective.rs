@@ -7,7 +7,7 @@ pub struct PerspectiveCamera {
   pub far: f32,
 
   pub position: glam::Vec3,
-  pub target: glam::Vec3,
+  pub forward: glam::Vec3,
   pub up: glam::Vec3,
 }
 
@@ -18,7 +18,7 @@ impl PerspectiveCamera {
     near: f32,
     far: f32,
     position: glam::Vec3,
-    target: glam::Vec3,
+    forward: glam::Vec3,
     up: glam::Vec3,
   ) -> Self {
     Self {
@@ -28,7 +28,7 @@ impl PerspectiveCamera {
       far,
 
       position,
-      target,
+      forward,
       up,
     }
   }
@@ -45,11 +45,16 @@ impl PerspectiveCamera {
 
   pub fn view_matrix(&self) -> glam::Mat4 {
     // TODO: cache
-    glam::camera::lh::view::look_at_mat4(self.position, self.target, self.up)
+    glam::camera::lh::view::look_to_mat4(self.position, self.forward, self.up)
   }
 
   pub fn projection_view_matrix(&self) -> glam::Mat4 {
     self.projection_matrix() * self.view_matrix()
+  }
+
+  pub fn look_at(&mut self, target: &glam::Vec3) {
+    // TODO: checks for if target is too close to self.position
+    self.forward = (target - self.position).normalize();
   }
 
   fn vertical_fov_rad(&self) -> f32 {

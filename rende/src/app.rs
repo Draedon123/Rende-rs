@@ -111,7 +111,7 @@ impl State {
       size.width as f32 / size.height as f32,
       0.01,
       100.0,
-      Vec3::ZERO,
+      Vec3::new(0.0, 0.0, -3.0),
       Vec3::Z,
       Vec3::Y,
     );
@@ -265,58 +265,48 @@ impl State {
     if self.keyboard_manager.pressed(&KeyCode::KeyW)
       || self.keyboard_manager.pressed(&KeyCode::ArrowUp)
     {
-      let delta = SPEED * (self.camera.target - self.camera.position).normalize();
+      let delta = SPEED * self.camera.forward;
 
       self.camera.position += delta;
-      self.camera.target += delta;
     }
 
     if self.keyboard_manager.pressed(&KeyCode::KeyS)
       || self.keyboard_manager.pressed(&KeyCode::ArrowDown)
     {
-      let delta = -SPEED * (self.camera.target - self.camera.position).normalize();
+      let delta = -SPEED * self.camera.forward;
 
       self.camera.position += delta;
-      self.camera.target += delta;
     }
 
     if self.keyboard_manager.pressed(&KeyCode::KeyD)
       || self.keyboard_manager.pressed(&KeyCode::ArrowRight)
     {
-      let delta = -SPEED
-        * (self.camera.target - self.camera.position)
-          .cross(self.camera.up)
-          .normalize();
+      let delta = -SPEED * self.camera.forward.cross(self.camera.up).normalize();
 
       self.camera.position += delta;
-      self.camera.target += delta;
     }
 
     if self.keyboard_manager.pressed(&KeyCode::KeyA)
       || self.keyboard_manager.pressed(&KeyCode::ArrowLeft)
     {
-      let delta = SPEED
-        * (self.camera.target - self.camera.position)
-          .cross(self.camera.up)
-          .normalize();
+      let delta = SPEED * self.camera.forward.cross(self.camera.up).normalize();
 
       self.camera.position += delta;
-      self.camera.target += delta;
     }
 
     if self.keyboard_manager.pressed(&KeyCode::Space) {
       let delta = SPEED * self.camera.up;
 
       self.camera.position += delta;
-      self.camera.target += delta;
     }
 
     if self.keyboard_manager.pressed(&KeyCode::ShiftLeft) {
       let delta = -SPEED * self.camera.up;
 
       self.camera.position += delta;
-      self.camera.target += delta;
     }
+
+    self.camera.look_at(&Vec3::ZERO);
   }
 
   pub fn render(&mut self) -> anyhow::Result<()> {
