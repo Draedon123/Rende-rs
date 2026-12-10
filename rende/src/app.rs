@@ -16,7 +16,7 @@ use wasm_bindgen::prelude::*;
 #[cfg(target_arch = "wasm32")]
 use winit::platform::web::EventLoopExtWebSys;
 
-use crate::{cameras, keyboard_manager::KeyboardManager, primitives::Cube};
+use crate::{cameras, ecs::World, keyboard_manager::KeyboardManager, primitives::Cube};
 
 pub struct State {
   surface: wgpu::Surface<'static>,
@@ -32,6 +32,7 @@ pub struct State {
   num_vertices: u32,
 
   keyboard_manager: KeyboardManager,
+  world: World,
 
   window: Arc<Window>,
 }
@@ -225,6 +226,7 @@ impl State {
       camera,
       num_vertices: cube_mesh.vertices.len() as u32 / 6,
       keyboard_manager: KeyboardManager::new(),
+      world: World::new(),
       window,
     })
   }
