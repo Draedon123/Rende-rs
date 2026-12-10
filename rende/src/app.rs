@@ -5,7 +5,7 @@ use wgpu::util::DeviceExt;
 use winit::{
   application::ApplicationHandler,
   event::*,
-  event_loop::{ActiveEventLoop, EventLoop},
+  event_loop::EventLoop,
   keyboard::{KeyCode, PhysicalKey},
   window::Window,
 };
@@ -16,7 +16,7 @@ use wasm_bindgen::prelude::*;
 #[cfg(target_arch = "wasm32")]
 use winit::platform::web::EventLoopExtWebSys;
 
-use crate::{cameras, primitives::Cube};
+use crate::{cameras, keyboard_manager::KeyboardManager, primitives::Cube};
 
 pub struct State {
   surface: wgpu::Surface<'static>,
@@ -30,6 +30,8 @@ pub struct State {
   camera_buffer: wgpu::Buffer,
   camera: cameras::PerspectiveCamera,
   num_vertices: u32,
+
+  keyboard_manager: KeyboardManager,
 
   window: Arc<Window>,
 }
@@ -216,6 +218,7 @@ impl State {
       camera_buffer,
       camera,
       num_vertices: cube_mesh.vertices.len() as u32 / 3,
+      keyboard_manager: KeyboardManager::new(),
       window,
     })
   }
@@ -230,10 +233,16 @@ impl State {
     self.config.width = width.min(max_texture_dimension);
     self.config.height = height.min(max_texture_dimension);
 
+    self.surface.configure(&self.device, &self.config);
+    self.is_surface_configured = true;
+  }
+
+  fn update(&mut self, event_loop: &winit::event_loop::ActiveEventLoop) {
     self.camera.aspect_ratio = self.config.width as f32 / self.config.height as f32;
 
     let queue = self.device.queue();
 
+    // TODO: update only when camera is dirty
     queue.write_buffer(
       &self.camera_buffer,
       0,
@@ -242,11 +251,53 @@ impl State {
 
     queue.submit([]);
 
-    self.surface.configure(&self.device, &self.config);
-    self.is_surface_configured = true;
-  }
+    if self.keyboard_manager.pressed(&KeyCode::Escape) {
+      event_loop.exit();
+    }
 
-  fn update(&mut self) {}
+    const SPEED: f32 = 0.01;
+    if self.keyboard_manager.pressed(&KeyCode::KeyW)
+      || self.keyboard_manager.pressed(&KeyCode::ArrowUp)
+    {
+      let delta = SPEED * (self.camera.target - self.camera.position).normalize();
+
+      self.camera.position += delta;
+      self.camera.target += delta;
+    }
+
+    if self.keyboard_manager.pressed(&KeyCode::KeyS)
+      || self.keyboard_manager.pressed(&KeyCode::ArrowDown)
+    {
+      let delta = -SPEED * (self.camera.target - self.camera.position).normalize();
+
+      self.camera.position += delta;
+      self.camera.target += delta;
+    }
+
+    if self.keyboard_manager.pressed(&KeyCode::KeyD)
+      || self.keyboard_manager.pressed(&KeyCode::ArrowRight)
+    {
+      let delta = -SPEED
+        * (self.camera.target - self.camera.position)
+          .cross(self.camera.up)
+          .normalize();
+
+      self.camera.position += delta;
+      self.camera.target += delta;
+    }
+
+    if self.keyboard_manager.pressed(&KeyCode::KeyA)
+      || self.keyboard_manager.pressed(&KeyCode::ArrowLeft)
+    {
+      let delta = SPEED
+        * (self.camera.target - self.camera.position)
+          .cross(self.camera.up)
+          .normalize();
+
+      self.camera.position += delta;
+      self.camera.target += delta;
+    }
+  }
 
   pub fn render(&mut self) -> anyhow::Result<()> {
     self.window.request_redraw();
@@ -315,12 +366,8 @@ impl State {
     Ok(())
   }
 
-  fn handle_key(&self, event_loop: &ActiveEventLoop, code: KeyCode, is_pressed: bool) {
-    #[allow(clippy::single_match)]
-    match (code, is_pressed) {
-      (KeyCode::Escape, true) => event_loop.exit(),
-      _ => {}
-    }
+  fn handle_key(&mut self, code: KeyCode, is_pressed: bool) {
+    self.keyboard_manager.set_is_pressed(code, is_pressed);
   }
 }
 
@@ -462,7 +509,7 @@ impl ApplicationHandler<State> for App {
       WindowEvent::CloseRequested => event_loop.exit(),
       WindowEvent::Resized(size) => state.resize(size.width, size.height),
       WindowEvent::RedrawRequested => {
-        state.update();
+        state.update(event_loop);
 
         if let Err(error) = state.render() {
           log::error!("{error}");
@@ -478,7 +525,7 @@ impl ApplicationHandler<State> for App {
           },
         ..
       } => {
-        state.handle_key(event_loop, code, key_state.is_pressed());
+        state.handle_key(code, key_state.is_pressed());
       }
       _ => {}
     }
