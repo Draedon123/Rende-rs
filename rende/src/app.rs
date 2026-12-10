@@ -16,7 +16,13 @@ use wasm_bindgen::prelude::*;
 #[cfg(target_arch = "wasm32")]
 use winit::platform::web::EventLoopExtWebSys;
 
-use crate::{cameras, ecs::World, keyboard_manager::KeyboardManager, primitives::Cube};
+use crate::{
+  cameras::{self, Camera},
+  ecs::{Entity, World},
+  keyboard_manager::KeyboardManager,
+  primitives::Cube,
+  transforms::Transform,
+};
 
 pub struct State {
   surface: wgpu::Surface<'static>,
@@ -28,11 +34,11 @@ pub struct State {
   bind_group: wgpu::BindGroup,
   vertex_buffer: wgpu::Buffer,
   camera_buffer: wgpu::Buffer,
-  camera: cameras::PerspectiveCamera,
   num_vertices: u32,
 
   keyboard_manager: KeyboardManager,
   world: World,
+  camera: Entity,
 
   window: Arc<Window>,
 }
@@ -107,19 +113,31 @@ impl State {
       usage: wgpu::BufferUsages::VERTEX,
     });
 
-    let camera = cameras::PerspectiveCamera::new(
-      60.0,
-      size.width as f32 / size.height as f32,
-      0.01,
-      f32::INFINITY,
-      Vec3::new(0.0, 0.0, -3.0),
-      Vec3::Z,
-      Vec3::Y,
+    let mut world = World::new();
+    let camera = world.spawn();
+
+    world.insert(
+      &camera,
+      Camera::new(
+        Transform::new(
+          Vec3::new(0.0, 0.0, -3.0),
+          Default::default(),
+          Default::default(),
+        ),
+        cameras::Projection::Perspective {
+          vertical_fov_deg: 60.0,
+          aspect_ratio: size.width as f32 / size.height as f32,
+          near: 1e-2,
+          far: f32::INFINITY,
+        },
+      ),
     );
-    let camera_buffer = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
+
+    let camera_buffer = device.create_buffer(&wgpu::wgt::BufferDescriptor {
       label: Some("Camera Buffer"),
-      contents: bytemuck::cast_slice(&camera.projection_view_matrix().to_cols_array()),
+      size: size_of::<f32>() as u64 * 16,
       usage: wgpu::BufferUsages::COPY_DST | wgpu::BufferUsages::UNIFORM,
+      mapped_at_creation: false,
     });
 
     let shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
@@ -223,10 +241,10 @@ impl State {
       bind_group,
       vertex_buffer,
       camera_buffer,
-      camera,
       num_vertices: cube_mesh.vertices.len() as u32 / 6,
       keyboard_manager: KeyboardManager::new(),
-      world: World::new(),
+      world,
+      camera,
       window,
     })
   }
@@ -246,69 +264,79 @@ impl State {
   }
 
   fn update(&mut self, event_loop: &winit::event_loop::ActiveEventLoop) {
-    self.camera.aspect_ratio = self.config.width as f32 / self.config.height as f32;
+    let camera = self.world.get_mut::<Camera>(&self.camera);
 
-    let queue = self.device.queue();
+    if let Some(camera) = camera {
+      #[allow(irrefutable_let_patterns)]
+      if let cameras::Projection::Perspective { aspect_ratio, .. } = &mut camera.projection {
+        *aspect_ratio = self.config.width as f32 / self.config.height as f32;
 
-    // TODO: update only when camera is dirty
-    queue.write_buffer(
-      &self.camera_buffer,
-      0,
-      bytemuck::cast_slice(&self.camera.projection_view_matrix().to_cols_array()),
-    );
+        let queue = self.device.queue();
 
-    queue.submit([]);
+        // TODO: update only when camera is dirty
+        queue.write_buffer(
+          &self.camera_buffer,
+          0,
+          bytemuck::cast_slice(&camera.projection_view_matrix().to_cols_array()),
+        );
+
+        queue.submit([]);
+      }
+
+      const SPEED: f32 = 0.01;
+      let forward = camera.transform.rotation.mul_vec3(Vec3::Z).normalize();
+      if self.keyboard_manager.pressed(&KeyCode::KeyW)
+        || self.keyboard_manager.pressed(&KeyCode::ArrowUp)
+      {
+        let delta = SPEED * forward;
+
+        camera.transform.position += delta;
+      }
+
+      if self.keyboard_manager.pressed(&KeyCode::KeyS)
+        || self.keyboard_manager.pressed(&KeyCode::ArrowDown)
+      {
+        let delta = -SPEED * forward;
+
+        camera.transform.position += delta;
+      }
+
+      if self.keyboard_manager.pressed(&KeyCode::KeyD)
+        || self.keyboard_manager.pressed(&KeyCode::ArrowRight)
+      {
+        let delta = -SPEED * forward.cross(Vec3::Y).normalize();
+
+        camera.transform.position += delta;
+      }
+
+      if self.keyboard_manager.pressed(&KeyCode::KeyA)
+        || self.keyboard_manager.pressed(&KeyCode::ArrowLeft)
+      {
+        let delta = SPEED * forward.cross(Vec3::Y).normalize();
+
+        camera.transform.position += delta;
+      }
+
+      if self.keyboard_manager.pressed(&KeyCode::Space) {
+        let delta = SPEED * Vec3::Y;
+
+        camera.transform.position += delta;
+      }
+
+      if self.keyboard_manager.pressed(&KeyCode::ShiftLeft) {
+        let delta = -SPEED * Vec3::Y;
+
+        camera.transform.position += delta;
+      }
+
+      camera.transform.rotation =
+        glam::camera::lh::view::look_at_quat(camera.transform.position, Vec3::ZERO, Vec3::Y)
+          .inverse();
+    }
 
     if self.keyboard_manager.pressed(&KeyCode::Escape) {
       event_loop.exit();
     }
-
-    const SPEED: f32 = 0.01;
-    if self.keyboard_manager.pressed(&KeyCode::KeyW)
-      || self.keyboard_manager.pressed(&KeyCode::ArrowUp)
-    {
-      let delta = SPEED * self.camera.forward;
-
-      self.camera.position += delta;
-    }
-
-    if self.keyboard_manager.pressed(&KeyCode::KeyS)
-      || self.keyboard_manager.pressed(&KeyCode::ArrowDown)
-    {
-      let delta = -SPEED * self.camera.forward;
-
-      self.camera.position += delta;
-    }
-
-    if self.keyboard_manager.pressed(&KeyCode::KeyD)
-      || self.keyboard_manager.pressed(&KeyCode::ArrowRight)
-    {
-      let delta = -SPEED * self.camera.forward.cross(self.camera.up).normalize();
-
-      self.camera.position += delta;
-    }
-
-    if self.keyboard_manager.pressed(&KeyCode::KeyA)
-      || self.keyboard_manager.pressed(&KeyCode::ArrowLeft)
-    {
-      let delta = SPEED * self.camera.forward.cross(self.camera.up).normalize();
-
-      self.camera.position += delta;
-    }
-
-    if self.keyboard_manager.pressed(&KeyCode::Space) {
-      let delta = SPEED * self.camera.up;
-
-      self.camera.position += delta;
-    }
-
-    if self.keyboard_manager.pressed(&KeyCode::ShiftLeft) {
-      let delta = -SPEED * self.camera.up;
-
-      self.camera.position += delta;
-    }
-
-    self.camera.look_at(&Vec3::ZERO);
   }
 
   pub fn render(&mut self) -> anyhow::Result<()> {

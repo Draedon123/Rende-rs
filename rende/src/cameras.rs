@@ -1,3 +1,5 @@
-pub use perspective::PerspectiveCamera;
+pub use camera::Camera;
+pub use projection::Projection;
 
-mod perspective;
+mod camera;
+mod projection;
