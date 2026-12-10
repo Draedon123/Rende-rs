@@ -12,7 +12,7 @@ struct VertexOutput {
 fn vs_main(in: VertexInput) -> VertexOutput {
   var output: VertexOutput;
 
-  output.position = projection_view * vec4f(in.position.xy, 2.0, 1.0);
+  output.position = projection_view * vec4f(in.position.xyz, 1.0);
 
   return output;
 }
