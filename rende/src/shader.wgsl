@@ -2,10 +2,12 @@
 
 struct VertexInput {
   @location(0) position: vec3f,
+  @location(1) normal: vec3f,
 }
 
 struct VertexOutput {
   @builtin(position) position: vec4f,
+  @location(0) normal: vec3f,
 };
 
 @vertex
@@ -13,11 +15,16 @@ fn vs_main(in: VertexInput) -> VertexOutput {
   var output: VertexOutput;
 
   output.position = projection_view * vec4f(in.position.xyz, 1.0);
+  output.normal = in.normal;
 
   return output;
 }
 
+const LIGHT_DIR: vec3f = normalize(vec3f(0.75, 0.5, -1.0));
+
 @fragment
 fn fs_main(in: VertexOutput) -> @location(0) vec4f {
-  return vec4f(1.0);
+  let intensity = max(0.0, dot(in.normal, LIGHT_DIR));
+
+  return vec4f(vec3f(intensity), 1.0);
 }

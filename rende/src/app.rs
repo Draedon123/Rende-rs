@@ -98,8 +98,7 @@ impl State {
       color_space: wgpu::SurfaceColorSpace::Auto,
     };
 
-    let mut cube_mesh = Cube::default();
-    cube_mesh.vertices = cube_mesh.vertices.iter().map(|pos| pos * 0.25).collect();
+    let cube_mesh = Cube::default();
 
     let vertex_buffer = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
       label: Some("Vertex Buffer"),
@@ -155,12 +154,19 @@ impl State {
         entry_point: Some("vs_main"),
         compilation_options: wgpu::PipelineCompilationOptions::default(),
         buffers: &[Some(wgpu::VertexBufferLayout {
-          attributes: &[wgpu::VertexAttribute {
-            format: wgpu::VertexFormat::Float32x3,
-            offset: 0,
-            shader_location: 0,
-          }],
-          array_stride: size_of::<f32>() as u64 * 3,
+          attributes: &[
+            wgpu::VertexAttribute {
+              format: wgpu::VertexFormat::Float32x3,
+              offset: 0,
+              shader_location: 0,
+            },
+            wgpu::VertexAttribute {
+              format: wgpu::VertexFormat::Float32x3,
+              offset: size_of::<f32>() as u64 * 3,
+              shader_location: 1,
+            },
+          ],
+          array_stride: size_of::<f32>() as u64 * 6,
           step_mode: wgpu::VertexStepMode::Vertex,
         })],
       },
@@ -217,7 +223,7 @@ impl State {
       vertex_buffer,
       camera_buffer,
       camera,
-      num_vertices: cube_mesh.vertices.len() as u32 / 3,
+      num_vertices: cube_mesh.vertices.len() as u32 / 6,
       keyboard_manager: KeyboardManager::new(),
       window,
     })
