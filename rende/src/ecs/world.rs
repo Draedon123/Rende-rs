@@ -57,6 +57,17 @@ impl World {
 
     components.get(entity)
   }
+
+  pub fn get_mut<C: Component>(&mut self, entity: &Entity) -> Option<&mut C> {
+    let type_id = TypeId::of::<C>();
+    let components = self.components.get_mut(&type_id)?;
+    let components = components
+      .as_any_mut()
+      .downcast_mut::<ComponentList<C>>()
+      .unwrap();
+
+    components.get_mut(entity)
+  }
 }
 
 trait TypeErasedComponentList {
@@ -108,6 +119,15 @@ impl<C: Component> ComponentList<C> {
     let index = entity.id;
 
     match self.components.get(index) {
+      Some(Some(component)) => Some(component),
+      _ => None,
+    }
+  }
+
+  pub fn get_mut(&mut self, entity: &Entity) -> Option<&mut C> {
+    let index = entity.id;
+
+    match self.components.get_mut(index) {
       Some(Some(component)) => Some(component),
       _ => None,
     }
