@@ -120,6 +120,7 @@ mod tests {
 
   #[derive(Clone, PartialEq, Debug)]
   struct TestComponent(u32);
+  impl Component for TestComponent {}
 
   #[test]
   fn insert_and_get_component() {
