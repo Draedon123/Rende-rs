@@ -11,6 +11,7 @@ pub trait TypeErasedComponentList {
 
 #[derive(Default)]
 pub struct ComponentList<C: Component> {
+  // TODO: compact
   components: Vec<Option<C>>,
 }
 
