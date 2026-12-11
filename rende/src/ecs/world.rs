@@ -161,11 +161,8 @@ mod tests {
     world.insert(&entity, component_b);
 
     assert_eq!(
-      world
-        .query::<TestComponentB>()
-        .next()
-        .map(|result| result.1),
-      Some(&component_b)
+      world.query::<TestComponentB>().next(),
+      Some((entity, &component_b))
     );
   }
 }
