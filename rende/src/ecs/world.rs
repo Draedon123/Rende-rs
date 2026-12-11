@@ -11,9 +11,8 @@ use crate::ecs::{
 #[derive(Default)]
 pub struct World {
   next_entity_id: usize,
-  entities: Vec<Option<Entity>>,
-  free_entity_indices: Vec<usize>,
-  components: FastHashMap<TypeId, Box<dyn TypeErasedComponentList>>,
+  pub(crate) entities: Vec<Entity>,
+  pub(crate) components: FastHashMap<TypeId, Box<dyn TypeErasedComponentList>>,
 }
 
 impl World {
@@ -21,26 +20,15 @@ impl World {
     Self {
       next_entity_id: 0,
       entities: Vec::new(),
-      free_entity_indices: Vec::new(),
       components: FastHashMap::default(),
     }
   }
 
   pub fn spawn(&mut self) -> Entity {
     let entity_id = self.next_entity_id;
-    let entity_index = self
-      .free_entity_indices
-      .pop()
-      .unwrap_or(self.entities.len());
-    let entity = Entity::new(entity_id, entity_index);
+    let entity = Entity::new(entity_id, self.next_entity_id);
 
-    if entity.index >= self.entities.len() {
-      debug_assert_eq!(entity.index, self.entities.len());
-      self.entities.push(Some(entity));
-    } else {
-      debug_assert_eq!(self.entities[entity.index], None);
-      self.entities[entity.index] = Some(entity);
-    }
+    self.entities.push(entity);
 
     self.next_entity_id += 1;
     entity
@@ -49,8 +37,13 @@ impl World {
   pub fn despawn(&mut self, entity: Entity) {
     for component_list in self.components.values_mut() {
       component_list.remove(&entity);
-      self.entities.swap_remove(entity.id);
     }
+
+    if let Some(e) = self.entities.last_mut() {
+      e.index = entity.index;
+    }
+
+    self.entities.swap_remove(entity.index);
   }
 
   pub fn insert<C: Component>(&mut self, entity: &Entity, component: C) {
@@ -90,14 +83,10 @@ impl World {
     components.get_mut(entity)
   }
 
-  pub fn query<'a, Query: QueryData + 'a>(
-    &'a self,
-  ) -> impl Iterator<Item = (Entity, Query::Item<'a>)> {
-    self.entities.iter().filter_map(|entity| {
-      entity
-        .map(|entity| Query::fetch(self, &entity).map(|components| (entity, components)))
-        .flatten()
-    })
+  pub fn query<'a, Query: QueryData + 'a>(&'a mut self) -> Vec<(Entity, Query::Item<'a>)> {
+    let components = &mut self.components;
+
+    Query::fetch(components, &self.entities)
   }
 }
 
@@ -155,14 +144,14 @@ mod tests {
 
     let entity = world.spawn();
     let component_a = TestComponentA(0);
-    let component_b = TestComponentB(1);
+    let mut component_b = TestComponentB(1);
 
     world.insert(&entity, component_a);
     world.insert(&entity, component_b);
 
     assert_eq!(
-      world.query::<TestComponentB>().next(),
-      Some((entity, &component_b))
+      world.query::<&mut TestComponentB>()[0],
+      (entity, &mut component_b)
     );
   }
 }

@@ -66,4 +66,12 @@ impl<C: Component> ComponentList<C> {
       _ => None,
     }
   }
+
+  pub fn get_mut_unsafe<'a>(&mut self, entity: &Entity) -> Option<&'a mut C> {
+    let index = entity.id;
+    let pointer = self.components.as_mut_ptr();
+
+    // TODO: make this safe
+    unsafe { (*pointer.add(index)).as_mut() }
+  }
 }
