@@ -9,7 +9,7 @@ wgpu = "31.0.1"
 winit = "0.30.13"
 log = "0.4.35"
 bytemuck = "1.25.2"
-glam = "0.34.3"
+glam = { version = "0.34.3", features = ["debug-glam-assert"] }
 web-time = "1.1.0"
 
 [target.'cfg(not(target_arch = "wasm32"))'.dependencies]
