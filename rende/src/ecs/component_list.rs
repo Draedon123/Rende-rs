@@ -67,11 +67,21 @@ impl<C: Component> ComponentList<C> {
     }
   }
 
-  pub fn get_mut_unsafe<'a>(&mut self, entity: &Entity) -> Option<&'a mut C> {
+  /// # Safety
+  /// This function is safe as long as multiple references to the same component are not mutated
+  /// simultaneously and self.components is not modified while mutable references are alive
+  pub unsafe fn get_mut_unsafe<'a>(&mut self, entity: &Entity) -> Option<&'a mut C> {
     let index = entity.id;
+
+    if index >= self.components.len() {
+      return None;
+    }
+
     let pointer = self.components.as_mut_ptr();
 
-    // TODO: make this safe
+    // TODO: make this 100% safe
+    // TODO: when ComponentList is optimised to not be a sparse array, the safety of this
+    // function will be jeapordised, since the underlying components will probably be moved around
     unsafe { (*pointer.add(index)).as_mut() }
   }
 }

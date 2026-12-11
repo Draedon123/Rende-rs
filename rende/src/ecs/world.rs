@@ -83,10 +83,12 @@ impl World {
     components.get_mut(entity)
   }
 
+  /// # Safety: This rqeuires that this function is not called twice such that multiple mutable
+  /// references of the same component are alive and mutated at the same time
   pub fn query<'a, Query: QueryData + 'a>(&'a mut self) -> Vec<(Entity, Query::Item<'a>)> {
     let components = &mut self.components;
 
-    Query::fetch(components, &self.entities)
+    unsafe { Query::fetch(components, &self.entities) }
   }
 }
 
