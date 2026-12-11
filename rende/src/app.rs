@@ -419,59 +419,69 @@ impl State {
 pub struct App {
   #[cfg(target_arch = "wasm32")]
   proxy: Option<winit::event_loop::EventLoopProxy<State>>,
+  #[cfg(target_arch = "wasm32")]
+  event_loop: Option<EventLoop<State>>,
   state: Option<State>,
 }
 
 impl App {
-  pub fn new(#[cfg(target_arch = "wasm32")] event_loop: &EventLoop<State>) -> Self {
-    #[cfg(target_arch = "wasm32")]
+  #[cfg(target_arch = "wasm32")]
+  pub fn new() -> Self {
+    let event_loop = EventLoop::with_user_event().build().unwrap_throw();
     let proxy = Some(event_loop.create_proxy());
 
     Self {
       state: None,
-      #[cfg(target_arch = "wasm32")]
       proxy,
+      event_loop: Some(event_loop),
     }
   }
 
-  pub fn run() -> anyhow::Result<()> {
+  #[cfg(not(target_arch = "wasm32"))]
+  pub fn new() -> Self {
+    Self { state: None }
+  }
+
+  pub fn initialise_logging() {
     #[cfg(not(target_arch = "wasm32"))]
     {
       env_logger::init();
+      log::info!("Env logger initialised");
     }
 
     #[cfg(target_arch = "wasm32")]
     {
       console_log::init_with_level(log::Level::Info).unwrap_throw();
+      log::info!("Console log initialised");
     }
+  }
 
-    let event_loop = EventLoop::with_user_event().build()?;
-
+  #[allow(unused_mut)]
+  pub fn run(mut self) -> anyhow::Result<()> {
     #[cfg(not(target_arch = "wasm32"))]
     {
-      let mut app = App::new();
-      event_loop.run_app(&mut app)?;
+      let event_loop = EventLoop::with_user_event().build()?;
+      event_loop.run_app(&mut self)?;
     }
 
     #[cfg(target_arch = "wasm32")]
     {
-      let app = App::new(&event_loop);
-      event_loop.spawn_app(app);
+      let event_loop = self.event_loop.take().unwrap_throw();
+      event_loop.spawn_app(self);
     }
 
     Ok(())
   }
 
   #[cfg(target_arch = "wasm32")]
-  pub fn run_web() -> Result<(), wasm_bindgen::JsValue> {
+  pub fn run_web(self) -> Result<(), wasm_bindgen::JsValue> {
     console_error_panic_hook::set_once();
-    App::run().unwrap_throw();
+    self.run().unwrap_throw();
 
     Ok(())
   }
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 impl Default for App {
   fn default() -> Self {
     Self::new()
