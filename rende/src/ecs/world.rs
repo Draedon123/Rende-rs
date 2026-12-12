@@ -83,12 +83,10 @@ impl World {
     components.get_mut(entity)
   }
 
-  /// # Safety: This rqeuires that this function is not called twice such that multiple mutable
-  /// references of the same component are alive and mutated at the same time
   pub fn query<'a, Query: QueryData + 'a>(&'a mut self) -> Vec<(Entity, Query::Item<'a>)> {
     let components = &mut self.components;
 
-    unsafe { Query::fetch(components, &self.entities) }
+    Query::fetch(components, &self.entities)
   }
 }
 
@@ -152,8 +150,8 @@ mod tests {
     world.insert(&entity, component_b);
 
     assert_eq!(
-      world.query::<&mut TestComponentB>()[0],
-      (entity, &mut component_b)
+      world.query::<&mut TestComponentB>().first(),
+      Some(&(entity, &mut component_b))
     );
   }
 }

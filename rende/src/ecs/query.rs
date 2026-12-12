@@ -17,9 +17,9 @@ pub trait QueryData {
     components: &'a mut FastHashMap<TypeId, Box<dyn TypeErasedComponentList>>,
   ) -> Option<Self::Lists<'a>>;
 
-  unsafe fn fetch<'a>(
+  fn fetch<'a>(
     components: &'a mut FastHashMap<TypeId, Box<dyn TypeErasedComponentList>>,
-    entities: &[Entity],
+    entities: &'a [Entity],
   ) -> Vec<(Entity, Self::Item<'a>)>;
 }
 
@@ -77,33 +77,20 @@ impl<C: ComponentAccess> QueryData for C {
       .downcast_mut::<ComponentList<C::Component>>()
   }
 
-  unsafe fn fetch<'a>(
+  fn fetch<'a>(
     components: &'a mut FastHashMap<TypeId, Box<dyn TypeErasedComponentList>>,
-    entities: &[Entity],
+    entities: &'a [Entity],
   ) -> Vec<(Entity, Self::Item<'a>)> {
     let list = match Self::get_lists(components) {
       Some(list) => list,
       None => return Vec::new(),
     };
 
-    let mut matches: Vec<(Entity, Self::Item<'a>)> = Default::default();
-
-    for entity in entities {
-      unsafe {
-        // Soundness: currently, components cannot be shared between entities, so this is sound,
-        // assuming no duplicate entities are passed in. However, this still rqeuires that this
-        // function is not called twice such that multiple mutable references of the same component
-        // are alive and mutated at the same time, and that the ComponentList is not modified while
-        // references are alive.
-        let component = list.get_mut_unsafe(entity);
-
-        if let Some(component) = component {
-          matches.push((*entity, C::coerce(component)));
-        }
-      }
-    }
+    let matches = list.get_mut_multiple(entities);
 
     matches
+      .filter_map(|(entity, component)| Some((entity, C::coerce(component?))))
+      .collect()
   }
 }
 

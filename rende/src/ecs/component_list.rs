@@ -69,24 +69,6 @@ impl<C: Component> ComponentList<C> {
     }
   }
 
-  /// # Safety
-  /// This function is safe as long as multiple references to the same component are not mutated
-  /// simultaneously and self.components is not modified while mutable references are alive
-  pub unsafe fn get_mut_unsafe<'a>(&mut self, entity: &Entity) -> Option<&'a mut C> {
-    let index = entity.id;
-
-    if index >= self.components.len() {
-      return None;
-    }
-
-    let pointer = self.components.as_mut_ptr();
-
-    // TODO: make this 100% safe
-    // TODO: when ComponentList is optimised to not be a sparse array, the safety of this
-    // function will be jeapordised, since the underlying components will probably be moved around
-    unsafe { (*pointer.add(index)).as_mut() }
-  }
-
   pub fn get_mut_multiple<'a>(&'a mut self, entities: &'a [Entity]) -> MultipleMutIter<'a, C> {
     MultipleMutIter::new(self, entities)
   }
@@ -96,12 +78,14 @@ pub struct MultipleMutIter<'a, C: Component> {
   entities: std::slice::Iter<'a, Entity>,
   slices: Vec<(usize, &'a mut [Option<C>])>,
   searched_indices: FastHashSet<usize>,
+  num_components: usize,
 }
 
 impl<'a, C: Component> MultipleMutIter<'a, C> {
   pub fn new(component_list: &'a mut ComponentList<C>, entities: &'a [Entity]) -> Self {
-    let mut slices: Vec<(usize, &mut [Option<C>])> = Vec::with_capacity(entities.len() + 1);
+    let mut slices: Vec<(usize, &mut [Option<C>])> = Vec::new();
     let entities = entities.iter();
+    let num_components = component_list.components.len();
 
     slices.push((0, &mut component_list.components[..]));
 
@@ -109,12 +93,13 @@ impl<'a, C: Component> MultipleMutIter<'a, C> {
       slices,
       entities,
       searched_indices: FastHashSet::default(),
+      num_components,
     }
   }
 }
 
 impl<'a, C: Component> Iterator for MultipleMutIter<'a, C> {
-  type Item = (Entity, &'a mut C);
+  type Item = (Entity, Option<&'a mut C>);
 
   fn next(&mut self) -> Option<Self::Item> {
     let entity = self.entities.next()?;
@@ -125,6 +110,10 @@ impl<'a, C: Component> Iterator for MultipleMutIter<'a, C> {
     }
 
     self.searched_indices.insert(index);
+
+    if index >= self.num_components {
+      return Some((*entity, None));
+    }
 
     let slice_index = self
       .slices
@@ -144,14 +133,20 @@ impl<'a, C: Component> Iterator for MultipleMutIter<'a, C> {
     let relative_index = index - slice_start_index;
 
     let (left, right) = slice.split_at_mut_checked(relative_index).unwrap();
-    let (component, right) = right.split_first_mut()?;
+    let right_split = right.split_first_mut();
+
+    if right_split.is_none() {
+      return Some((*entity, None));
+    }
+
+    let (component, right) = right_split.unwrap();
 
     self.slices[slice_index] = (slice_start_index, left);
     self.slices.insert(slice_index + 1, (index + 1, right));
 
     let component: Option<&mut C> = component.into();
 
-    Some((*entity, component?))
+    Some((*entity, component))
   }
 }
 
@@ -172,15 +167,24 @@ mod tests {
 
     let entity_a = world.spawn();
     let entity_b = world.spawn();
+    let entity_c = world.spawn();
+    let entity_d = world.spawn();
+    let entity_e = world.spawn();
 
-    let mut component = TestComponent(0);
+    let mut component_b = TestComponent(0);
+    let mut component_c = TestComponent(1);
 
-    component_list.add(&entity_b, component);
+    component_list.add(&entity_b, component_b);
+    component_list.add(&entity_c, component_c);
 
-    let entities = [entity_a, entity_b];
+    let entities = [entity_a, entity_b, entity_c, entity_d, entity_e];
     let mut components = component_list.get_mut_multiple(&entities);
 
-    assert_eq!(components.next(), Some((entity_b, &mut component)));
+    assert_eq!(components.next(), Some((entity_a, None)));
+    assert_eq!(components.next(), Some((entity_b, Some(&mut component_b))));
+    assert_eq!(components.next(), Some((entity_c, Some(&mut component_c))));
+    assert_eq!(components.next(), Some((entity_d, None)));
+    assert_eq!(components.next(), Some((entity_e, None)));
     assert_eq!(components.next(), None);
   }
 }
