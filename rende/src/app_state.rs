@@ -5,7 +5,10 @@ use wgpu::util::DeviceExt;
 use winit::{keyboard::KeyCode, window::Window};
 
 use crate::{
-  cameras, ecs::World, keyboard_manager::KeyboardManager, rendering::meshes::primitives,
+  cameras,
+  ecs::World,
+  keyboard_manager::KeyboardManager,
+  rendering::meshes::{MeshBuilder, primitives},
 };
 
 pub struct State {
@@ -90,11 +93,15 @@ impl State {
       color_space: wgpu::SurfaceColorSpace::Auto,
     };
 
-    let cube_mesh = primitives::Cube::default();
+    let cube = primitives::Cube::new(1.0);
+    let cube_mesh = MeshBuilder::new()
+      .positions(cube.vertex_positions())
+      .normals(cube.vertex_normals())
+      .into_mesh();
 
     let vertex_buffer = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
       label: Some("Vertex Buffer"),
-      contents: bytemuck::cast_slice(&cube_mesh.vertices),
+      contents: &cube_mesh.vertex_data,
       usage: wgpu::BufferUsages::VERTEX,
     });
 
@@ -208,7 +215,7 @@ impl State {
       bind_group,
       vertex_buffer,
       camera_buffer,
-      num_vertices: cube_mesh.vertices.len() as u32 / 6,
+      num_vertices: cube_mesh.num_vertices,
       keyboard_manager: KeyboardManager::new(),
       world,
       last_frame: web_time::Instant::now(),

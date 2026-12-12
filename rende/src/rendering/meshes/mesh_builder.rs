@@ -19,13 +19,13 @@ impl MeshBuilder {
     }
   }
 
-  pub fn positions(&mut self, data: Vec<Vec3>) -> &mut Self {
+  pub fn positions(mut self, data: Vec<Vec3>) -> Self {
     self.positions = Some(data);
 
     self
   }
 
-  pub fn normals(&mut self, data: Vec<Vec3>) -> &mut Self {
+  pub fn normals(mut self, data: Vec<Vec3>) -> Self {
     self.normals = Some(data);
 
     self
