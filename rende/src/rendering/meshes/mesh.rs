@@ -10,7 +10,7 @@ pub struct Mesh {
 }
 
 impl Mesh {
-  pub(crate) fn as_gpu_buffer(&self, device: &wgpu::Device) -> wgpu::Buffer {
+  pub(crate) fn create_gpu_buffer(&self, device: &wgpu::Device) -> wgpu::Buffer {
     // TODO: support indexes
     device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
       // TODO: support labels
@@ -20,7 +20,6 @@ impl Mesh {
     })
   }
 }
-
 
 pub enum IndexData {
   U16(Vec<u16>),

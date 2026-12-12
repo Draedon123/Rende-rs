@@ -6,5 +6,7 @@ pub mod rendering;
 pub mod transforms;
 
 pub use app_state::State;
+pub use buffer_allocator::BufferAllocator;
 
 mod app_state;
+mod buffer_allocator;

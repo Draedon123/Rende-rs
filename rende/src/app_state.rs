@@ -5,6 +5,8 @@ use wgpu::util::DeviceExt;
 use winit::{keyboard::KeyCode, window::Window};
 
 use crate::{
+  BufferAllocator,
+  buffer_allocator::BufferHandle,
   cameras,
   ecs::World,
   keyboard_manager::KeyboardManager,
@@ -19,11 +21,12 @@ pub struct State {
   is_surface_configured: bool,
   render_pipeline: wgpu::RenderPipeline,
   bind_group: wgpu::BindGroup,
-  vertex_buffer: wgpu::Buffer,
-  camera_buffer: wgpu::Buffer,
+  vertex_buffer: BufferHandle,
+  camera_buffer: BufferHandle,
   num_vertices: u32,
 
   keyboard_manager: KeyboardManager,
+  buffer_allocator: BufferAllocator,
   pub world: World,
 
   last_frame: web_time::Instant,
@@ -93,26 +96,27 @@ impl State {
       color_space: wgpu::SurfaceColorSpace::Auto,
     };
 
+    let mut buffer_allocator = BufferAllocator::new();
+
     let cube = primitives::Cube::new(1.0);
     let cube_mesh = MeshBuilder::new()
       .positions(cube.vertex_positions())
       .normals(cube.vertex_normals())
       .into_mesh();
 
-    let vertex_buffer = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
-      label: Some("Vertex Buffer"),
-      contents: &cube_mesh.vertex_data,
-      usage: wgpu::BufferUsages::VERTEX,
-    });
+    let vertex_buffer = buffer_allocator.create_with_data(
+      &device,
+      &cube_mesh.vertex_data,
+      wgpu::BufferUsages::VERTEX,
+    );
 
     let world = World::new();
 
-    let camera_buffer = device.create_buffer(&wgpu::wgt::BufferDescriptor {
-      label: Some("Camera Buffer"),
-      size: size_of::<f32>() as u64 * 16,
-      usage: wgpu::BufferUsages::COPY_DST | wgpu::BufferUsages::UNIFORM,
-      mapped_at_creation: false,
-    });
+    let camera_buffer = buffer_allocator.create_empty(
+      &device,
+      16 * 4,
+      wgpu::BufferUsages::COPY_DST | wgpu::BufferUsages::UNIFORM,
+    );
 
     let shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
       label: Some("Shader"),
@@ -198,7 +202,7 @@ impl State {
       entries: &[wgpu::BindGroupEntry {
         binding: 0,
         resource: wgpu::BindingResource::Buffer(wgpu::BufferBinding {
-          buffer: &camera_buffer,
+          buffer: &buffer_allocator.get(&camera_buffer).unwrap().raw,
           offset: 0,
           size: NonZeroU64::new(16 * 4),
         }),
@@ -217,6 +221,7 @@ impl State {
       camera_buffer,
       num_vertices: cube_mesh.num_vertices,
       keyboard_manager: KeyboardManager::new(),
+      buffer_allocator,
       world,
       last_frame: web_time::Instant::now(),
       window,
@@ -251,9 +256,9 @@ impl State {
         let queue = self.device.queue();
 
         // TODO: update only when camera is dirty
-        queue.write_buffer(
+        self.buffer_allocator.update(
+          &queue,
           &self.camera_buffer,
-          0,
           bytemuck::cast_slice(&camera.projection_view_matrix().to_cols_array()),
         );
 
@@ -371,7 +376,17 @@ impl State {
     });
 
     render_pass.set_pipeline(&self.render_pipeline);
-    render_pass.set_vertex_buffer(0, self.vertex_buffer.slice(..));
+    render_pass.set_vertex_buffer(
+      0,
+      Some(
+        self
+          .buffer_allocator
+          .get(&self.vertex_buffer)
+          .unwrap()
+          .raw
+          .slice(..),
+      ),
+    );
     render_pass.set_bind_group(0, Some(&self.bind_group), &[]);
     render_pass.draw(0..self.num_vertices, 0..1);
 
