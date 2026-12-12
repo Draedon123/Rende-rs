@@ -102,6 +102,10 @@ mod tests {
   struct TestComponentB(u32);
   impl Component for TestComponentB {}
 
+  #[derive(Clone, PartialEq, Debug, Copy)]
+  struct TestComponentC(u32);
+  impl Component for TestComponentC {}
+
   #[test]
   fn insert_and_get_component() {
     let mut world = World::new();
@@ -152,6 +156,31 @@ mod tests {
     assert_eq!(
       world.query::<&mut TestComponentB>().first(),
       Some(&(entity, &mut component_b))
+    );
+  }
+
+  #[test]
+  fn query_multiple() {
+    let mut world = World::new();
+
+    world.spawn();
+    let entity = world.spawn();
+    world.spawn();
+
+    let component_a = TestComponentA(0);
+    let mut component_b = TestComponentB(1);
+    let component_c = TestComponentC(2);
+
+    world.insert(&entity, component_a);
+    world.insert(&entity, component_b);
+    world.insert(&entity, component_c);
+
+    let query = world.query::<(&TestComponentA, &mut TestComponentB, &TestComponentC)>();
+    let first_match = query.first();
+
+    assert_eq!(
+      first_match,
+      Some(&(entity, (&component_a, &mut component_b, &component_c)))
     );
   }
 }
