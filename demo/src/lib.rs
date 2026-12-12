@@ -1,4 +1,10 @@
-use rende_rs::app::App;
+use glam::Vec3;
+use rende_rs::{
+  app::App,
+  cameras::{self, Camera},
+  ecs,
+  transforms::Transform,
+};
 
 #[cfg(target_arch = "wasm32")]
 use wasm_bindgen::prelude::*;
@@ -14,4 +20,30 @@ fn start() -> Result<(), wasm_bindgen::JsValue> {
   app.run_web()
 }
 
-pub fn configure_app(_app: &mut App) {}
+pub fn configure_app(app: &mut App) {
+  app.on_start(|state| {
+    initialise_camera(&mut state.world);
+  });
+}
+
+fn initialise_camera(world: &mut ecs::World) {
+  let camera = world.spawn();
+
+  world.insert(
+    &camera,
+    Camera::new(
+      Transform::new(
+        Vec3::new(0.0, 0.0, -3.0),
+        Default::default(),
+        Default::default(),
+      ),
+      cameras::Projection::Perspective {
+        vertical_fov_deg: 60.0,
+        // will be automatically set by the engine
+        aspect_ratio: 1.0,
+        near: 1e-2,
+        far: f32::INFINITY,
+      },
+    ),
+  );
+}

@@ -13,12 +13,16 @@ use winit::platform::web::EventLoopExtWebSys;
 
 use crate::State;
 
+type OnStartCallback = Box<dyn Fn(&mut State)>;
+
 pub struct App {
   #[cfg(target_arch = "wasm32")]
   proxy: Option<winit::event_loop::EventLoopProxy<State>>,
   #[cfg(target_arch = "wasm32")]
   event_loop: Option<EventLoop<State>>,
   state: Option<State>,
+
+  on_start: Option<OnStartCallback>,
 }
 
 impl App {
@@ -31,12 +35,17 @@ impl App {
       state: None,
       proxy,
       event_loop: Some(event_loop),
+
+      on_start: None,
     }
   }
 
   #[cfg(not(target_arch = "wasm32"))]
   pub fn new() -> Self {
-    Self { state: None }
+    Self {
+      state: None,
+      on_start: None,
+    }
   }
 
   pub fn initialise_logging() {
@@ -51,6 +60,12 @@ impl App {
       console_log::init_with_level(log::Level::Info).unwrap_throw();
       log::info!("Console log initialised");
     }
+  }
+
+  pub fn on_start<F: Fn(&mut State) + 'static>(&mut self, callback: F) -> &mut Self {
+    self.on_start = Some(Box::new(callback));
+
+    self
   }
 
   #[allow(unused_mut)]
@@ -111,11 +126,15 @@ impl ApplicationHandler<State> for App {
 
     #[cfg(not(target_arch = "wasm32"))]
     {
-      self.state = Some(
-        tokio::runtime::Runtime::new()
-          .unwrap()
-          .block_on(async { State::new(window).await.unwrap() }),
-      )
+      let mut state = tokio::runtime::Runtime::new()
+        .unwrap()
+        .block_on(async { State::new(window).await.unwrap() });
+
+      if let Some(callback) = &self.on_start {
+        callback.as_ref()(&mut state);
+      }
+
+      self.state = Some(state);
     }
 
     #[cfg(target_arch = "wasm32")]
@@ -142,6 +161,10 @@ impl ApplicationHandler<State> for App {
         event.window.inner_size().height,
       )
     }
+
+    if let Some(callback) = &self.on_start {
+      callback.as_ref()(&mut event);
+    };
 
     self.state = Some(event);
   }

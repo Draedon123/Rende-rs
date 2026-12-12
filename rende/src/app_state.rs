@@ -4,13 +4,7 @@ use glam::Vec3;
 use wgpu::util::DeviceExt;
 use winit::{keyboard::KeyCode, window::Window};
 
-use crate::{
-  cameras::{self, Camera},
-  ecs::{Entity, World},
-  keyboard_manager::KeyboardManager,
-  primitives::Cube,
-  transforms::Transform,
-};
+use crate::{cameras, ecs::World, keyboard_manager::KeyboardManager, primitives::Cube};
 
 pub struct State {
   surface: wgpu::Surface<'static>,
@@ -26,11 +20,10 @@ pub struct State {
 
   keyboard_manager: KeyboardManager,
   pub world: World,
-  camera: Entity,
 
   last_frame: web_time::Instant,
 
-  pub window: Arc<Window>,
+  pub(crate) window: Arc<Window>,
 }
 
 impl State {
@@ -103,25 +96,7 @@ impl State {
       usage: wgpu::BufferUsages::VERTEX,
     });
 
-    let mut world = World::new();
-    let camera = world.spawn();
-
-    world.insert(
-      &camera,
-      Camera::new(
-        Transform::new(
-          Vec3::new(0.0, 0.0, -3.0),
-          Default::default(),
-          Default::default(),
-        ),
-        cameras::Projection::Perspective {
-          vertical_fov_deg: 60.0,
-          aspect_ratio: size.width as f32 / size.height as f32,
-          near: 1e-2,
-          far: f32::INFINITY,
-        },
-      ),
-    );
+    let world = World::new();
 
     let camera_buffer = device.create_buffer(&wgpu::wgt::BufferDescriptor {
       label: Some("Camera Buffer"),
@@ -234,7 +209,6 @@ impl State {
       num_vertices: cube_mesh.vertices.len() as u32 / 6,
       keyboard_manager: KeyboardManager::new(),
       world,
-      camera,
       last_frame: web_time::Instant::now(),
       window,
     })
@@ -255,11 +229,12 @@ impl State {
   }
 
   pub fn update(&mut self, event_loop: &winit::event_loop::ActiveEventLoop) {
-    let camera = self.world.get_mut::<Camera>(&self.camera);
+    let mut cameras = self.world.query::<&mut cameras::Camera>();
+    let camera = cameras.first_mut();
     let now = web_time::Instant::now();
     let dt_s = (now - self.last_frame).as_secs_f32();
 
-    if let Some(camera) = camera {
+    if let Some((_, camera)) = camera {
       #[allow(irrefutable_let_patterns)]
       if let cameras::Projection::Perspective { aspect_ratio, .. } = &mut camera.projection {
         *aspect_ratio = self.config.width as f32 / self.config.height as f32;
