@@ -4,7 +4,9 @@ use glam::Vec3;
 use wgpu::util::DeviceExt;
 use winit::{keyboard::KeyCode, window::Window};
 
-use crate::{cameras, ecs::World, keyboard_manager::KeyboardManager, primitives::Cube};
+use crate::{
+  cameras, ecs::World, keyboard_manager::KeyboardManager, rendering::meshes::primitives,
+};
 
 pub struct State {
   surface: wgpu::Surface<'static>,
@@ -88,7 +90,7 @@ impl State {
       color_space: wgpu::SurfaceColorSpace::Auto,
     };
 
-    let cube_mesh = Cube::default();
+    let cube_mesh = primitives::Cube::default();
 
     let vertex_buffer = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
       label: Some("Vertex Buffer"),
