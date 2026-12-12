@@ -6,15 +6,15 @@ pub struct VertexLayout {
 
 impl VertexLayout {
   // TODO: enum errors
-  pub fn new(attributes: Vec<VertexAttribute>) -> Result<Self, String> {
+  fn new(mut attributes: Vec<VertexAttribute>) -> Result<Self, String> {
     Self::validate(&attributes)?;
+
+    attributes.sort_by_key(|attribute| attribute.location);
 
     let largest_alignment = attributes
       .iter()
       .fold(0u64, |max, current| max.max(current.format.alignment()));
-    let last_location = attributes
-      .iter()
-      .fold(0u32, |max, current| max.max(current.location));
+    let last_location = attributes.last().unwrap().location;
 
     let stride = (last_location as u64).next_multiple_of(largest_alignment);
 
@@ -36,6 +36,7 @@ impl VertexLayout {
     self.attribute(semantic).is_some()
   }
 
+  /// Returns a slice of the attributes, sorted by location
   pub fn attributes(&self) -> &[VertexAttribute] {
     &self.attributes
   }
