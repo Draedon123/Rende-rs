@@ -1,5 +1,7 @@
 pub struct VertexLayout {
-  pub(crate) attributes: Vec<VertexAttribute>,
+  // TODO: hashmap?
+  attributes: Vec<VertexAttribute>,
+  stride: u64,
 }
 
 impl VertexLayout {
@@ -7,7 +9,35 @@ impl VertexLayout {
   pub fn new(attributes: Vec<VertexAttribute>) -> Result<Self, String> {
     Self::validate(&attributes)?;
 
-    Ok(Self { attributes })
+    let largest_alignment = attributes
+      .iter()
+      .fold(0u64, |max, current| max.max(current.format.alignment()));
+    let last_location = attributes
+      .iter()
+      .fold(0u32, |max, current| max.max(current.location));
+
+    let stride = (last_location as u64).next_multiple_of(largest_alignment);
+
+    Ok(Self { attributes, stride })
+  }
+
+  pub fn stride(&self) -> u64 {
+    self.stride
+  }
+
+  pub fn attribute(&self, semantic: &AttributeSemantic) -> Option<&VertexAttribute> {
+    self
+      .attributes
+      .iter()
+      .find(|attribute| attribute.semantic == *semantic)
+  }
+
+  pub fn has_attribute(&self, semantic: &AttributeSemantic) -> bool {
+    self.attribute(semantic).is_some()
+  }
+
+  pub fn attributes(&self) -> &[VertexAttribute] {
+    &self.attributes
   }
 
   fn validate(_attributes: &[VertexAttribute]) -> Result<(), String> {
@@ -63,7 +93,7 @@ impl VertexLayoutBuilder {
   }
 }
 
-#[derive(Clone, Copy, PartialEq)]
+#[derive(Clone, Copy, PartialEq, Debug, Hash)]
 pub struct VertexAttribute {
   pub(crate) semantic: AttributeSemantic,
   pub(crate) format: VertexFormat,
@@ -71,14 +101,14 @@ pub struct VertexAttribute {
   pub(crate) location: u32,
 }
 
-#[derive(Clone, Copy, PartialEq)]
+#[derive(Clone, Copy, PartialEq, Debug, Hash)]
 pub enum AttributeSemantic {
   Position,
   Normal,
 }
 
 // TODO: support every format
-#[derive(Clone, Copy, PartialEq)]
+#[derive(Clone, Copy, PartialEq, Debug, Hash)]
 pub enum VertexFormat {
   Float32,
   Float32x2,
