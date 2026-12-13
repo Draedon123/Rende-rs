@@ -23,6 +23,7 @@ pub struct State {
   bind_group: wgpu::BindGroup,
   camera_buffer: BufferHandle,
   model_matrix_buffer: BufferHandle,
+  model_matrix_buffer_stride: u32,
   depth_buffer: wgpu::Texture,
 
   keyboard_manager: KeyboardManager,
@@ -108,10 +109,16 @@ impl State {
       wgpu::BufferUsages::COPY_DST | wgpu::BufferUsages::UNIFORM,
     );
 
+    let model_matrix_buffer_stride = device
+      .limits()
+      .min_storage_buffer_offset_alignment
+      .max(16 * 4);
+
+    const MAX_OBJECTS: u64 = 2;
     let model_matrix_buffer = buffer_allocator.create_empty(
       &device,
-      16 * 4,
-      wgpu::BufferUsages::COPY_DST | wgpu::BufferUsages::UNIFORM,
+      MAX_OBJECTS * model_matrix_buffer_stride as u64,
+      wgpu::BufferUsages::COPY_DST | wgpu::BufferUsages::STORAGE,
     );
 
     let shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
@@ -138,8 +145,8 @@ impl State {
           binding: 1,
           visibility: wgpu::ShaderStages::VERTEX,
           ty: wgpu::BindingType::Buffer {
-            ty: wgpu::BufferBindingType::Uniform,
-            has_dynamic_offset: false,
+            ty: wgpu::BufferBindingType::Storage { read_only: true },
+            has_dynamic_offset: true,
             min_binding_size: None,
           },
           count: None,
@@ -245,6 +252,7 @@ impl State {
       bind_group,
       camera_buffer,
       model_matrix_buffer,
+      model_matrix_buffer_stride,
       depth_buffer,
       keyboard_manager: KeyboardManager::new(),
       buffer_allocator,
@@ -402,66 +410,62 @@ impl State {
       .create_view(&wgpu::TextureViewDescriptor::default());
 
     let meshes = self.world.query::<&MeshRenderer>();
+    let mut encoder = self
+      .device
+      .create_command_encoder(&wgpu::CommandEncoderDescriptor {
+        label: Some("Render Encoder"),
+      });
+
+    let model_matrix_buffer = self
+      .buffer_allocator
+      .get(&self.model_matrix_buffer)
+      .unwrap();
+
+    let mut render_pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
+      label: Some("Render Pass"),
+      color_attachments: &[Some(wgpu::RenderPassColorAttachment {
+        view: &view,
+        resolve_target: None,
+        depth_slice: None,
+        ops: wgpu::Operations {
+          load: wgpu::LoadOp::Clear(wgpu::Color {
+            r: 0.1,
+            g: 0.2,
+            b: 0.3,
+            a: 1.0,
+          }),
+          store: wgpu::StoreOp::Store,
+        },
+      })],
+      depth_stencil_attachment: Some(wgpu::RenderPassDepthStencilAttachment {
+        view: &self
+          .depth_buffer
+          .create_view(&wgpu::TextureViewDescriptor::default()),
+        depth_ops: Some(wgpu::Operations {
+          load: wgpu::LoadOp::Clear(1.0),
+          store: wgpu::StoreOp::Store,
+        }),
+        stencil_ops: None,
+      }),
+      occlusion_query_set: None,
+      timestamp_writes: None,
+      multiview_mask: None,
+    });
+
+    render_pass.set_pipeline(&self.render_pipeline);
+
     for (i, (_, mesh_renderer)) in meshes.iter().enumerate() {
-      // TODO: one big storage buffer for each model matrix, so we only need one encoder
-      let mut encoder = self
-        .device
-        .create_command_encoder(&wgpu::CommandEncoderDescriptor {
-          label: Some("Render Encoder"),
-        });
-
-      let model_matrix_buffer = self
-        .buffer_allocator
-        .get(&self.model_matrix_buffer)
-        .unwrap();
-
       self.queue.write_buffer(
         &model_matrix_buffer.raw,
-        0,
+        self.model_matrix_buffer_stride as u64 * i as u64,
         bytemuck::cast_slice(&mesh_renderer.model_matrix().to_cols_array()),
       );
 
-      let mut render_pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
-        label: Some("Render Pass"),
-        color_attachments: &[Some(wgpu::RenderPassColorAttachment {
-          view: &view,
-          resolve_target: None,
-          depth_slice: None,
-          ops: wgpu::Operations {
-            load: if i == 0 {
-              wgpu::LoadOp::Clear(wgpu::Color {
-                r: 0.1,
-                g: 0.2,
-                b: 0.3,
-                a: 1.0,
-              })
-            } else {
-              wgpu::LoadOp::Load
-            },
-            store: wgpu::StoreOp::Store,
-          },
-        })],
-        depth_stencil_attachment: Some(wgpu::RenderPassDepthStencilAttachment {
-          view: &self
-            .depth_buffer
-            .create_view(&wgpu::TextureViewDescriptor::default()),
-          depth_ops: Some(wgpu::Operations {
-            load: if i == 0 {
-              wgpu::LoadOp::Clear(1.0)
-            } else {
-              wgpu::LoadOp::Load
-            },
-            store: wgpu::StoreOp::Store,
-          }),
-          stencil_ops: None,
-        }),
-        occlusion_query_set: None,
-        timestamp_writes: None,
-        multiview_mask: None,
-      });
-
-      render_pass.set_pipeline(&self.render_pipeline);
-      render_pass.set_bind_group(0, Some(&self.bind_group), &[]);
+      render_pass.set_bind_group(
+        0,
+        Some(&self.bind_group),
+        &[self.model_matrix_buffer_stride * i as u32],
+      );
 
       let mesh = self
         .asset_manager
@@ -471,12 +475,11 @@ impl State {
 
       render_pass.set_vertex_buffer(0, vertex_buffer.raw.slice(..));
       render_pass.draw(0..mesh.data.num_vertices, 0..1);
-
-      drop(render_pass);
-
-      self.queue.submit([encoder.finish()]);
     }
 
+    drop(render_pass);
+
+    self.queue.submit([encoder.finish()]);
     self.queue.present(surface_texture);
 
     Ok(())

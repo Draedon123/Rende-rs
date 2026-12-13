@@ -1,5 +1,5 @@
 @group(0) @binding(0) var<uniform> projection_view: mat4x4f;
-@group(0) @binding(1) var<uniform> model_matrix: mat4x4f;
+@group(0) @binding(1) var<storage, read> model_matrix: mat4x4f;
 
 struct VertexInput {
   @location(0) position: vec3f,
