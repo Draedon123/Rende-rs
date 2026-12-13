@@ -1,5 +1,7 @@
 use glam::Vec3;
 
+use crate::rendering::meshes::{MeshBuilder, MeshData};
+
 pub struct Cube {
   side_length: f32,
 }
@@ -102,5 +104,40 @@ impl Cube {
       Vec3::new(0.0, -1.0, 0.0),
       Vec3::new(0.0, -1.0, 0.0),
     ]
+  }
+
+  pub fn into_builder(self) -> CubeBuilder {
+    CubeBuilder::new(self)
+  }
+}
+
+// TODO: turn into derive macro?
+pub struct CubeBuilder {
+  cube: Cube,
+  mesh_builder: MeshBuilder,
+}
+
+impl CubeBuilder {
+  pub fn new(cube: Cube) -> Self {
+    Self {
+      cube,
+      mesh_builder: MeshBuilder::new(),
+    }
+  }
+
+  pub fn positions(mut self) -> Self {
+    self.mesh_builder = self.mesh_builder.positions(self.cube.vertex_positions());
+
+    self
+  }
+
+  pub fn normals(mut self) -> Self {
+    self.mesh_builder = self.mesh_builder.normals(self.cube.vertex_normals());
+
+    self
+  }
+
+  pub fn build(self) -> MeshData {
+    self.mesh_builder.build()
   }
 }

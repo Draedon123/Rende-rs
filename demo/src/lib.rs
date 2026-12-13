@@ -25,10 +25,10 @@ pub fn configure_app(app: &mut App) {
   app.on_start(|state| {
     initialise_camera(&mut state.world);
 
-    let raw_cube = primitives::Cube::new(1.0);
-    let cube_mesh_data = MeshBuilder::new()
-      .positions(raw_cube.vertex_positions())
-      .normals(raw_cube.vertex_normals())
+    let cube_mesh_data = primitives::Cube::new(1.0)
+      .into_builder()
+      .positions()
+      .normals()
       .build();
 
     let cube_mesh_handle = state.add_mesh(cube_mesh_data);
