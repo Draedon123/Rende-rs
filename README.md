@@ -10,7 +10,7 @@ An example application built with Rende can be found [here](https://rende-rs.dra
 
 - [Rust](https://rust-lang.org) >= v1.90.0
 - [wasm-pack](https://wasm-bindgen.github.io/wasm-pack/) for web builds
-- [Vulkan](https://www.vulkan.org) for native demo
+- One of the backends supported by [wgpu](https://wgpu.rs): [Vulkan](https://www.vulkan.org), [Metal](https://developer.apple.com/metal/), [DirectX12](https://support.microsoft.com/en-us/windows/hardware/display-graphics/how-to-install-the-latest-version-of-directx), or [OpenGL ES](https://www.khronos.org/opengles/)
 
 ## Building & Running from Source
 
