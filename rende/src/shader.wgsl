@@ -1,11 +1,15 @@
+struct Matrices {
+  model: mat4x4f,
+  normal: mat3x3f,
+};
+
 @group(0) @binding(0) var<uniform> projection_view: mat4x4f;
-@group(0) @binding(1) var<storage, read> model_matrix: mat4x4f;
-@group(0) @binding(2) var<storage, read> normal_matrix: mat3x3f;
+@group(0) @binding(1) var<storage, read> matrices: Matrices;
 
 struct VertexInput {
   @location(0) position: vec3f,
   @location(1) normal: vec3f,
-}
+};
 
 struct VertexOutput {
   @builtin(position) position: vec4f,
@@ -16,8 +20,8 @@ struct VertexOutput {
 fn vs_main(in: VertexInput) -> VertexOutput {
   var output: VertexOutput;
 
-  output.position = projection_view * model_matrix * vec4f(in.position.xyz, 1.0);
-  output.normal = normalize(normal_matrix * in.normal);
+  output.position = projection_view * matrices.model * vec4f(in.position.xyz, 1.0);
+  output.normal = normalize(matrices.normal * in.normal);
 
   return output;
 }

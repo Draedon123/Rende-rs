@@ -22,10 +22,8 @@ pub struct State {
   render_pipeline: wgpu::RenderPipeline,
   bind_group: wgpu::BindGroup,
   camera_buffer: BufferHandle,
-  model_matrix_buffer: BufferHandle,
-  normal_matrix_buffer: BufferHandle,
-  model_matrix_buffer_stride: u32,
-  normal_matrix_buffer_stride: u32,
+  matrices_buffer: BufferHandle,
+  matrices_buffer_stride: u32,
   depth_buffer: wgpu::Texture,
 
   keyboard_manager: KeyboardManager,
@@ -107,26 +105,16 @@ impl State {
       wgpu::BufferUsages::COPY_DST | wgpu::BufferUsages::UNIFORM,
     );
 
-    let model_matrix_buffer_stride = device
+    let matrices_buffer_stride = device
       .limits()
       .min_storage_buffer_offset_alignment
-      .max(16 * 4);
-
-    let normal_matrix_buffer_stride = device
-      .limits()
-      .min_storage_buffer_offset_alignment
-      .max(12 * 4);
+      .max((16 + 12) * 4);
 
     // TODO: dynamically expanding buffers
     const MAX_OBJECTS: u64 = 4;
-    let model_matrix_buffer = buffer_allocator.create_empty(
+    let matrices_buffer = buffer_allocator.create_empty(
       &device,
-      MAX_OBJECTS * model_matrix_buffer_stride as u64,
-      wgpu::BufferUsages::COPY_DST | wgpu::BufferUsages::STORAGE,
-    );
-    let normal_matrix_buffer = buffer_allocator.create_empty(
-      &device,
-      MAX_OBJECTS * normal_matrix_buffer_stride as u64,
+      MAX_OBJECTS * matrices_buffer_stride as u64,
       wgpu::BufferUsages::COPY_DST | wgpu::BufferUsages::STORAGE,
     );
 
@@ -152,16 +140,6 @@ impl State {
         },
         wgpu::BindGroupLayoutEntry {
           binding: 1,
-          visibility: wgpu::ShaderStages::VERTEX,
-          ty: wgpu::BindingType::Buffer {
-            ty: wgpu::BufferBindingType::Storage { read_only: true },
-            has_dynamic_offset: true,
-            min_binding_size: None,
-          },
-          count: None,
-        },
-        wgpu::BindGroupLayoutEntry {
-          binding: 2,
           visibility: wgpu::ShaderStages::VERTEX,
           ty: wgpu::BindingType::Buffer {
             ty: wgpu::BufferBindingType::Storage { read_only: true },
@@ -253,17 +231,9 @@ impl State {
         wgpu::BindGroupEntry {
           binding: 1,
           resource: wgpu::BindingResource::Buffer(wgpu::BufferBinding {
-            buffer: &buffer_allocator.get(&model_matrix_buffer).unwrap().raw,
+            buffer: &buffer_allocator.get(&matrices_buffer).unwrap().raw,
             offset: 0,
-            size: NonZeroU64::new(16 * 4),
-          }),
-        },
-        wgpu::BindGroupEntry {
-          binding: 2,
-          resource: wgpu::BindingResource::Buffer(wgpu::BufferBinding {
-            buffer: &buffer_allocator.get(&normal_matrix_buffer).unwrap().raw,
-            offset: 0,
-            size: NonZeroU64::new(16 * 4),
+            size: NonZeroU64::new((16 + 12) * 4),
           }),
         },
       ],
@@ -278,10 +248,8 @@ impl State {
       render_pipeline,
       bind_group,
       camera_buffer,
-      model_matrix_buffer,
-      normal_matrix_buffer,
-      model_matrix_buffer_stride,
-      normal_matrix_buffer_stride,
+      matrices_buffer,
+      matrices_buffer_stride,
       depth_buffer,
       keyboard_manager: KeyboardManager::new(),
       buffer_allocator,
@@ -448,15 +416,7 @@ impl State {
         label: Some("Render Encoder"),
       });
 
-    let model_matrix_buffer = self
-      .buffer_allocator
-      .get(&self.model_matrix_buffer)
-      .unwrap();
-
-    let normal_matrix_buffer = self
-      .buffer_allocator
-      .get(&self.normal_matrix_buffer)
-      .unwrap();
+    let matrices_buffer = self.buffer_allocator.get(&self.matrices_buffer).unwrap();
 
     let mut render_pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
       label: Some("Render Pass"),
@@ -492,31 +452,28 @@ impl State {
     render_pass.set_pipeline(&self.render_pipeline);
 
     for (i, (_, mesh_renderer)) in meshes.iter().enumerate() {
-      self.queue.write_buffer(
-        &model_matrix_buffer.raw,
-        self.model_matrix_buffer_stride as u64 * i as u64,
-        bytemuck::cast_slice(&mesh_renderer.model_matrix().to_cols_array()),
-      );
-
+      let model_matrix = mesh_renderer.model_matrix().to_cols_array();
       let normal_matrix = mesh_renderer.normal_matrix();
       let normal_matrix_columns = [
         normal_matrix.x_axis.extend(0.0),
         normal_matrix.y_axis.extend(0.0),
         normal_matrix.z_axis.extend(0.0),
       ];
+
+      let mut matrix_data = Vec::<u8>::with_capacity(16 + 12);
+      matrix_data.extend_from_slice(bytemuck::cast_slice(&model_matrix));
+      matrix_data.extend_from_slice(bytemuck::cast_slice(&normal_matrix_columns));
+
       self.queue.write_buffer(
-        &normal_matrix_buffer.raw,
-        self.normal_matrix_buffer_stride as u64 * i as u64,
-        bytemuck::cast_slice(&normal_matrix_columns),
+        &matrices_buffer.raw,
+        self.matrices_buffer_stride as u64 * i as u64,
+        &matrix_data,
       );
 
       render_pass.set_bind_group(
         0,
         Some(&self.bind_group),
-        &[
-          self.model_matrix_buffer_stride * i as u32,
-          self.normal_matrix_buffer_stride * i as u32,
-        ],
+        &[self.matrices_buffer_stride * i as u32],
       );
 
       let mesh = self
