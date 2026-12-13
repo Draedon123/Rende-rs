@@ -41,11 +41,13 @@ impl State {
     let size = window.inner_size();
 
     let instance = wgpu::Instance::new(wgpu::InstanceDescriptor {
-      backends: if cfg!(target_arch = "wasm32") {
-        wgpu::Backends::GL
-      } else {
-        wgpu::Backends::PRIMARY
-      },
+      backends:
+      // if cfg!(target_arch = "wasm32") {
+      //   wgpu::Backends::GL
+      // } else {
+      //   wgpu::Backends::PRIMARY
+      // },
+      wgpu::Backends::PRIMARY,
       flags: Default::default(),
       memory_budget_thresholds: Default::default(),
       backend_options: Default::default(),
@@ -480,6 +482,7 @@ impl State {
     drop(render_pass);
 
     self.queue.submit([encoder.finish()]);
+    self.window.pre_present_notify();
     self.queue.present(surface_texture);
 
     Ok(())

@@ -1,7 +1,10 @@
 use std::sync::Arc;
 
 use winit::{
-  application::ApplicationHandler, event::*, event_loop::EventLoop, keyboard::PhysicalKey,
+  application::ApplicationHandler,
+  event::*,
+  event_loop::{ActiveEventLoop, EventLoop},
+  keyboard::PhysicalKey,
   window::Window,
 };
 
@@ -171,7 +174,7 @@ impl ApplicationHandler<State> for App {
 
   fn window_event(
     &mut self,
-    event_loop: &winit::event_loop::ActiveEventLoop,
+    event_loop: &ActiveEventLoop,
     _window_id: winit::window::WindowId,
     event: WindowEvent,
   ) {
@@ -190,6 +193,8 @@ impl ApplicationHandler<State> for App {
           log::error!("{error}");
           event_loop.exit();
         }
+
+        state.window.request_redraw();
       }
       WindowEvent::KeyboardInput {
         event:
@@ -204,5 +209,9 @@ impl ApplicationHandler<State> for App {
       }
       _ => {}
     }
+  }
+
+  fn about_to_wait(&mut self, event_loop: &ActiveEventLoop) {
+    event_loop.set_control_flow(winit::event_loop::ControlFlow::Wait);
   }
 }

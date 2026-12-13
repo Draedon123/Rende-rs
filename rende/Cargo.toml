@@ -5,7 +5,7 @@ edition = "2024"
 
 [dependencies]
 anyhow = "1.0.105"
-wgpu = "31.0.1"
+wgpu = { version = "31.0.1", features = ["naga-ir"] }
 winit = "0.30.13"
 log = "0.4.35"
 bytemuck = "1.25.2"
@@ -20,7 +20,6 @@ env_logger = "0.11.12"
 [target.'cfg(target_arch = "wasm32")'.dependencies]
 console_error_panic_hook = "0.1.7"
 console_log = "1.1.0"
-wgpu = { version = "31.0.1", features = ["webgl"] }
 wasm-bindgen = "0.2.130"
 wasm-bindgen-futures = "0.4.80"
 web-sys = { version = "0.3.107", features = ["Document", "Window", "Element"] }
