@@ -22,6 +22,7 @@ pub struct State {
   render_pipeline: wgpu::RenderPipeline,
   bind_group: wgpu::BindGroup,
   camera_buffer: BufferHandle,
+  model_matrix_buffer: BufferHandle,
 
   keyboard_manager: KeyboardManager,
   buffer_allocator: BufferAllocator,
@@ -106,6 +107,12 @@ impl State {
       wgpu::BufferUsages::COPY_DST | wgpu::BufferUsages::UNIFORM,
     );
 
+    let model_matrix_buffer = buffer_allocator.create_empty(
+      &device,
+      16 * 4,
+      wgpu::BufferUsages::COPY_DST | wgpu::BufferUsages::UNIFORM,
+    );
+
     let shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
       label: Some("Shader"),
       source: wgpu::ShaderSource::Wgsl(include_str!("shader.wgsl").into()),
@@ -113,16 +120,28 @@ impl State {
 
     let bind_group_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
       label: Some("Bind Group Layout 1"),
-      entries: &[wgpu::BindGroupLayoutEntry {
-        binding: 0,
-        visibility: wgpu::ShaderStages::VERTEX,
-        ty: wgpu::BindingType::Buffer {
-          ty: wgpu::BufferBindingType::Uniform,
-          has_dynamic_offset: false,
-          min_binding_size: None,
+      entries: &[
+        wgpu::BindGroupLayoutEntry {
+          binding: 0,
+          visibility: wgpu::ShaderStages::VERTEX,
+          ty: wgpu::BindingType::Buffer {
+            ty: wgpu::BufferBindingType::Uniform,
+            has_dynamic_offset: false,
+            min_binding_size: None,
+          },
+          count: None,
         },
-        count: None,
-      }],
+        wgpu::BindGroupLayoutEntry {
+          binding: 1,
+          visibility: wgpu::ShaderStages::VERTEX,
+          ty: wgpu::BindingType::Buffer {
+            ty: wgpu::BufferBindingType::Uniform,
+            has_dynamic_offset: false,
+            min_binding_size: None,
+          },
+          count: None,
+        },
+      ],
     });
 
     let render_pipeline = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
@@ -187,14 +206,24 @@ impl State {
     let bind_group = device.create_bind_group(&wgpu::BindGroupDescriptor {
       label: Some("Bind Group 1"),
       layout: &bind_group_layout,
-      entries: &[wgpu::BindGroupEntry {
-        binding: 0,
-        resource: wgpu::BindingResource::Buffer(wgpu::BufferBinding {
-          buffer: &buffer_allocator.get(&camera_buffer).unwrap().raw,
-          offset: 0,
-          size: NonZeroU64::new(16 * 4),
-        }),
-      }],
+      entries: &[
+        wgpu::BindGroupEntry {
+          binding: 0,
+          resource: wgpu::BindingResource::Buffer(wgpu::BufferBinding {
+            buffer: &buffer_allocator.get(&camera_buffer).unwrap().raw,
+            offset: 0,
+            size: NonZeroU64::new(16 * 4),
+          }),
+        },
+        wgpu::BindGroupEntry {
+          binding: 1,
+          resource: wgpu::BindingResource::Buffer(wgpu::BufferBinding {
+            buffer: &buffer_allocator.get(&model_matrix_buffer).unwrap().raw,
+            offset: 0,
+            size: NonZeroU64::new(16 * 4),
+          }),
+        },
+      ],
     });
 
     Ok(Self {
@@ -206,6 +235,7 @@ impl State {
       render_pipeline,
       bind_group,
       camera_buffer,
+      model_matrix_buffer,
       keyboard_manager: KeyboardManager::new(),
       buffer_allocator,
       asset_manager,
@@ -340,39 +370,55 @@ impl State {
       .texture
       .create_view(&wgpu::TextureViewDescriptor::default());
 
-    let mut encoder = self
-      .device
-      .create_command_encoder(&wgpu::CommandEncoderDescriptor {
-        label: Some("Render Encoder"),
+    let meshes = self.world.query::<&MeshRenderer>();
+    for (i, (_, mesh_renderer)) in meshes.iter().enumerate() {
+      // TODO: one big storage buffer for each model matrix, so we only need one encoder
+      let mut encoder = self
+        .device
+        .create_command_encoder(&wgpu::CommandEncoderDescriptor {
+          label: Some("Render Encoder"),
+        });
+
+      let model_matrix_buffer = self
+        .buffer_allocator
+        .get(&self.model_matrix_buffer)
+        .unwrap();
+
+      self.queue.write_buffer(
+        &model_matrix_buffer.raw,
+        0,
+        bytemuck::cast_slice(&mesh_renderer.model_matrix().to_cols_array()),
+      );
+
+      let mut render_pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
+        label: Some("Render Pass"),
+        color_attachments: &[Some(wgpu::RenderPassColorAttachment {
+          view: &view,
+          resolve_target: None,
+          depth_slice: None,
+          ops: wgpu::Operations {
+            load: if i == 0 {
+              wgpu::LoadOp::Clear(wgpu::Color {
+                r: 0.1,
+                g: 0.2,
+                b: 0.3,
+                a: 1.0,
+              })
+            } else {
+              wgpu::LoadOp::Load
+            },
+            store: wgpu::StoreOp::Store,
+          },
+        })],
+        depth_stencil_attachment: None,
+        occlusion_query_set: None,
+        timestamp_writes: None,
+        multiview_mask: None,
       });
 
-    let mut render_pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
-      label: Some("Render Pass"),
-      color_attachments: &[Some(wgpu::RenderPassColorAttachment {
-        view: &view,
-        resolve_target: None,
-        depth_slice: None,
-        ops: wgpu::Operations {
-          load: wgpu::LoadOp::Clear(wgpu::Color {
-            r: 0.1,
-            g: 0.2,
-            b: 0.3,
-            a: 1.0,
-          }),
-          store: wgpu::StoreOp::Store,
-        },
-      })],
-      depth_stencil_attachment: None,
-      occlusion_query_set: None,
-      timestamp_writes: None,
-      multiview_mask: None,
-    });
+      render_pass.set_pipeline(&self.render_pipeline);
+      render_pass.set_bind_group(0, Some(&self.bind_group), &[]);
 
-    render_pass.set_pipeline(&self.render_pipeline);
-    render_pass.set_bind_group(0, Some(&self.bind_group), &[]);
-
-    let meshes = self.world.query::<&MeshRenderer>();
-    for (_, mesh_renderer) in meshes {
       let mesh = self
         .asset_manager
         .get_mesh(&mesh_renderer.mesh_handle)
@@ -381,11 +427,12 @@ impl State {
 
       render_pass.set_vertex_buffer(0, vertex_buffer.raw.slice(..));
       render_pass.draw(0..mesh.data.num_vertices, 0..1);
+
+      drop(render_pass);
+
+      self.queue.submit([encoder.finish()]);
     }
 
-    drop(render_pass);
-
-    self.queue.submit([encoder.finish()]);
     self.queue.present(surface_texture);
 
     Ok(())

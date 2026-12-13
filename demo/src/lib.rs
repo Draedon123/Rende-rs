@@ -32,10 +32,19 @@ pub fn configure_app(app: &mut App) {
       .build();
 
     let cube_mesh_handle = state.add_mesh(cube_mesh_data);
-    let cube_mesh_renderer = MeshRenderer::new(cube_mesh_handle, Default::default());
-    let cube = state.world.spawn();
+    let cube_mesh_renderer_1 = MeshRenderer::new(
+      cube_mesh_handle,
+      Transform::new(Vec3::new(-1.5, 0.0, 0.0), Default::default(), Vec3::ONE),
+    );
+    let cube_mesh_renderer_2 = MeshRenderer::new(
+      cube_mesh_handle,
+      Transform::new(Vec3::new(1.5, 0.0, 0.0), Default::default(), Vec3::ONE),
+    );
+    let cube_1 = state.world.spawn();
+    let cube_2 = state.world.spawn();
 
-    state.world.insert(&cube, cube_mesh_renderer);
+    state.world.insert(&cube_1, cube_mesh_renderer_1);
+    state.world.insert(&cube_2, cube_mesh_renderer_2);
   });
 }
 
