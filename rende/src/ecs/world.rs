@@ -34,6 +34,17 @@ impl World {
     entity
   }
 
+  pub fn spawn_n(&mut self, n: usize) -> Vec<Entity> {
+    (1..n).map(|_| self.spawn()).collect()
+  }
+
+  pub fn spawn_with<C: Component>(&mut self, component: C) -> Entity {
+    let entity = self.spawn();
+    self.insert(&entity, component);
+
+    entity
+  }
+
   pub fn despawn(&mut self, entity: Entity) {
     for component_list in self.components.values_mut() {
       component_list.remove(&entity);

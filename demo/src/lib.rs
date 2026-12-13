@@ -42,28 +42,20 @@ pub fn configure_app(app: &mut App) {
       Transform::with_position(Vec3::new(1.5, 0.0, 0.0)),
     );
 
-    let cube_1 = state.world.spawn();
-    let cube_2 = state.world.spawn();
-
-    state.world.insert(&cube_1, cube_mesh_renderer_1);
-    state.world.insert(&cube_2, cube_mesh_renderer_2);
+    state.world.spawn_with(cube_mesh_renderer_1);
+    state.world.spawn_with(cube_mesh_renderer_2);
   });
 }
 
 fn initialise_camera(world: &mut ecs::World) {
-  let camera = world.spawn();
-
-  world.insert(
-    &camera,
-    Camera::new(
-      Transform::with_position(Vec3::new(0.0, 0.0, -3.0)),
-      Projection::Perspective {
-        vertical_fov_deg: 60.0,
-        // will be automatically set by the engine
-        aspect_ratio: 1.0,
-        near: 1e-2,
-        far: f32::INFINITY,
-      },
-    ),
-  );
+  world.spawn_with(Camera::new(
+    Transform::with_position(Vec3::new(0.0, 0.0, -3.0)),
+    Projection::Perspective {
+      vertical_fov_deg: 60.0,
+      // will be automatically set by the engine
+      aspect_ratio: 1.0,
+      near: 1e-2,
+      far: f32::INFINITY,
+    },
+  ));
 }
