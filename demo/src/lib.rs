@@ -1,9 +1,9 @@
 use glam::Vec3;
 use rende_rs::{
   app::App,
-  cameras::{self, Camera},
+  cameras::{Camera, Projection},
   ecs,
-  rendering::meshes::{MeshBuilder, MeshRenderer, primitives},
+  rendering::meshes::{MeshRenderer, primitives},
   transforms::Transform,
 };
 
@@ -32,14 +32,16 @@ pub fn configure_app(app: &mut App) {
       .build();
 
     let cube_mesh_handle = state.add_mesh(cube_mesh_data);
+
     let cube_mesh_renderer_1 = MeshRenderer::new(
       cube_mesh_handle,
-      Transform::new(Vec3::new(-1.5, 0.0, 0.0), Default::default(), Vec3::ONE),
+      Transform::with_position(Vec3::new(-1.5, 0.0, 0.0)),
     );
     let cube_mesh_renderer_2 = MeshRenderer::new(
       cube_mesh_handle,
-      Transform::new(Vec3::new(1.5, 0.0, 0.0), Default::default(), Vec3::ONE),
+      Transform::with_position(Vec3::new(1.5, 0.0, 0.0)),
     );
+
     let cube_1 = state.world.spawn();
     let cube_2 = state.world.spawn();
 
@@ -54,12 +56,8 @@ fn initialise_camera(world: &mut ecs::World) {
   world.insert(
     &camera,
     Camera::new(
-      Transform::new(
-        Vec3::new(0.0, 0.0, -3.0),
-        Default::default(),
-        Default::default(),
-      ),
-      cameras::Projection::Perspective {
+      Transform::with_position(Vec3::new(0.0, 0.0, -3.0)),
+      Projection::Perspective {
         vertical_fov_deg: 60.0,
         // will be automatically set by the engine
         aspect_ratio: 1.0,
