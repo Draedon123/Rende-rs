@@ -3,6 +3,7 @@ use rende_rs::{
   app::App,
   cameras::{self, Camera},
   ecs,
+  rendering::meshes::{MeshBuilder, primitives},
   transforms::Transform,
 };
 
@@ -23,6 +24,14 @@ fn start() -> Result<(), wasm_bindgen::JsValue> {
 pub fn configure_app(app: &mut App) {
   app.on_start(|state| {
     initialise_camera(&mut state.world);
+
+    let cube = primitives::Cube::new(1.0);
+    let cube_mesh_data = MeshBuilder::new()
+      .positions(cube.vertex_positions())
+      .normals(cube.vertex_normals())
+      .build();
+
+    let _ = state.add_mesh(cube_mesh_data);
   });
 }
 

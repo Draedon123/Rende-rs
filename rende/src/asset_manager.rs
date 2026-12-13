@@ -2,11 +2,14 @@ use std::marker::PhantomData;
 
 use wgpu::naga::FastHashMap;
 
-use crate::rendering::meshes::Mesh;
+use crate::{
+  BufferAllocator,
+  rendering::meshes::{GpuMesh, MeshData},
+};
 
 #[derive(Default)]
 pub struct AssetManager {
-  meshes: FastHashMap<AssetHandle<MeshHandle>, Mesh>,
+  meshes: FastHashMap<AssetHandle<MeshHandle>, GpuMesh>,
 
   next_mesh_id: usize,
 }
@@ -19,29 +22,32 @@ impl AssetManager {
     }
   }
 
-  pub fn add_mesh(&mut self, mesh: Mesh) -> AssetHandle<MeshHandle> {
+  pub fn add_mesh(
+    &mut self,
+    mesh: MeshData,
+    device: &wgpu::Device,
+    buffer_allocator: &mut BufferAllocator,
+  ) -> AssetHandle<MeshHandle> {
     let mesh_id = self.next_mesh_id;
     self.next_mesh_id += 1;
 
+    let gpu_mesh = GpuMesh::new(mesh, device, buffer_allocator);
+
     let handle = AssetHandle::<MeshHandle>::new(mesh_id);
-    self.meshes.insert(handle, mesh);
+    self.meshes.insert(handle, gpu_mesh);
 
     handle
   }
 
-  pub fn get_mesh(&self, handle: &AssetHandle<MeshHandle>) -> Option<&Mesh> {
+  pub fn get_mesh(&self, handle: &AssetHandle<MeshHandle>) -> Option<&GpuMesh> {
     self.meshes.get(handle)
-  }
-
-  pub fn get_mesh_mut(&mut self, handle: &AssetHandle<MeshHandle>) -> Option<&mut Mesh> {
-    self.meshes.get_mut(handle)
   }
 
   pub fn destroy_mesh(&mut self, handle: &AssetHandle<MeshHandle>) {
     self.meshes.remove(handle);
   }
 
-  pub fn all_meshes(&self) -> impl Iterator<Item = &Mesh> {
+  pub fn all_meshes(&self) -> impl Iterator<Item = &GpuMesh> {
     self.meshes.values()
   }
 }

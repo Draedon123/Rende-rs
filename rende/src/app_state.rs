@@ -5,12 +5,12 @@ use winit::{keyboard::KeyCode, window::Window};
 
 use crate::{
   BufferAllocator,
-  asset_manager::AssetManager,
+  asset_manager::{AssetHandle, AssetManager, MeshHandle},
   buffer_allocator::BufferHandle,
   cameras,
   ecs::World,
   keyboard_manager::KeyboardManager,
-  rendering::meshes::{MeshBuilder, primitives},
+  rendering::meshes::MeshData,
 };
 
 pub struct State {
@@ -21,7 +21,6 @@ pub struct State {
   is_surface_configured: bool,
   render_pipeline: wgpu::RenderPipeline,
   bind_group: wgpu::BindGroup,
-  vertex_buffer: BufferHandle,
   camera_buffer: BufferHandle,
 
   keyboard_manager: KeyboardManager,
@@ -96,22 +95,8 @@ impl State {
       color_space: wgpu::SurfaceColorSpace::Auto,
     };
 
-    let mut asset_manager = AssetManager::new();
+    let asset_manager = AssetManager::new();
     let mut buffer_allocator = BufferAllocator::new();
-
-    let cube = primitives::Cube::new(1.0);
-    let cube_mesh = MeshBuilder::new()
-      .positions(cube.vertex_positions())
-      .normals(cube.vertex_normals())
-      .into_mesh();
-
-    let cube_mesh = asset_manager.add_mesh(cube_mesh);
-
-    let vertex_buffer = buffer_allocator.create_with_data(
-      &device,
-      &asset_manager.get_mesh(&cube_mesh).unwrap().vertex_data,
-      wgpu::BufferUsages::VERTEX,
-    );
 
     let world = World::new();
 
@@ -220,7 +205,6 @@ impl State {
       is_surface_configured: false,
       render_pipeline,
       bind_group,
-      vertex_buffer,
       camera_buffer,
       keyboard_manager: KeyboardManager::new(),
       buffer_allocator,
@@ -229,6 +213,12 @@ impl State {
       last_frame: web_time::Instant::now(),
       window,
     })
+  }
+
+  pub fn add_mesh(&mut self, mesh: MeshData) -> AssetHandle<MeshHandle> {
+    self
+      .asset_manager
+      .add_mesh(mesh, &self.device, &mut self.buffer_allocator)
   }
 
   pub fn resize(&mut self, width: u32, height: u32) {
@@ -379,21 +369,13 @@ impl State {
     });
 
     render_pass.set_pipeline(&self.render_pipeline);
-    render_pass.set_vertex_buffer(
-      0,
-      Some(
-        self
-          .buffer_allocator
-          .get(&self.vertex_buffer)
-          .unwrap()
-          .raw
-          .slice(..),
-      ),
-    );
     render_pass.set_bind_group(0, Some(&self.bind_group), &[]);
 
     for mesh in self.asset_manager.all_meshes() {
-      render_pass.draw(0..mesh.num_vertices, 0..1);
+      let vertex_buffer = self.buffer_allocator.get(&mesh.buffer_handle).unwrap();
+
+      render_pass.set_vertex_buffer(0, Some(vertex_buffer.raw.slice(..)));
+      render_pass.draw(0..mesh.data.num_vertices, 0..1);
     }
 
     drop(render_pass);

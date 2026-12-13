@@ -1,23 +1,32 @@
-use wgpu::{BufferUsages, util::DeviceExt};
+use crate::{
+  BufferAllocator, buffer_allocator::BufferHandle, rendering::meshes::vertex::VertexLayout,
+};
 
-use crate::rendering::meshes::vertex::VertexLayout;
-
-pub struct Mesh {
+pub struct MeshData {
   pub vertex_data: Vec<u8>,
   pub vertex_layout: VertexLayout,
   pub index_data: Option<IndexData>,
   pub num_vertices: u32,
 }
 
-impl Mesh {
-  pub(crate) fn create_gpu_buffer(&self, device: &wgpu::Device) -> wgpu::Buffer {
-    // TODO: support indexes
-    device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
-      // TODO: support labels
-      label: None,
-      contents: &self.vertex_data,
-      usage: BufferUsages::VERTEX,
-    })
+pub struct GpuMesh {
+  pub data: MeshData,
+  pub buffer_handle: BufferHandle,
+}
+
+impl GpuMesh {
+  pub fn new(
+    data: MeshData,
+    device: &wgpu::Device,
+    buffer_allocator: &mut BufferAllocator,
+  ) -> Self {
+    let buffer_handle =
+      buffer_allocator.create_with_data(device, &data.vertex_data, wgpu::BufferUsages::VERTEX);
+
+    Self {
+      data,
+      buffer_handle,
+    }
   }
 }
 

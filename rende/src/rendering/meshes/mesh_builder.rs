@@ -1,7 +1,7 @@
 use glam::Vec3;
 
 use crate::rendering::meshes::{
-  Mesh,
+  MeshData,
   vertex::{VertexFormat, VertexLayoutBuilder},
 };
 
@@ -41,7 +41,7 @@ impl MeshBuilder {
     }
   }
 
-  pub fn into_mesh(self) -> Mesh {
+  pub fn build(self) -> MeshData {
     let mut vertex_layout_builder = VertexLayoutBuilder::new();
     let positions = self.positions.unwrap();
     let num_vertices = positions.len();
@@ -65,7 +65,7 @@ impl MeshBuilder {
       }
     }
 
-    Mesh {
+    MeshData {
       vertex_data,
       vertex_layout,
       // TODO
