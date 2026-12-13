@@ -17,6 +17,7 @@ use winit::platform::web::EventLoopExtWebSys;
 use crate::State;
 
 type OnStartCallback = Box<dyn Fn(&mut State)>;
+type OnUpdateCallback = Box<dyn Fn(&mut State, f32)>;
 
 pub struct App {
   #[cfg(target_arch = "wasm32")]
@@ -26,6 +27,7 @@ pub struct App {
   state: Option<State>,
 
   on_start: Option<OnStartCallback>,
+  on_update: Vec<OnUpdateCallback>,
 }
 
 impl App {
@@ -40,6 +42,7 @@ impl App {
       event_loop: Some(event_loop),
 
       on_start: None,
+      on_update: Vec::new(),
     }
   }
 
@@ -48,6 +51,7 @@ impl App {
     Self {
       state: None,
       on_start: None,
+      on_update: Vec::new(),
     }
   }
 
@@ -67,6 +71,12 @@ impl App {
 
   pub fn on_start<F: Fn(&mut State) + 'static>(&mut self, callback: F) -> &mut Self {
     self.on_start = Some(Box::new(callback));
+
+    self
+  }
+
+  pub fn on_update<F: Fn(&mut State, f32) + 'static>(&mut self, callback: F) -> &mut Self {
+    self.on_update.push(Box::new(callback));
 
     self
   }
@@ -187,7 +197,11 @@ impl ApplicationHandler<State> for App {
       WindowEvent::CloseRequested => event_loop.exit(),
       WindowEvent::Resized(size) => state.resize(size.width, size.height),
       WindowEvent::RedrawRequested => {
-        state.update(event_loop);
+        let dt_s = state.update(event_loop);
+
+        for callback in &self.on_update {
+          callback.as_ref()(state, dt_s);
+        }
 
         if let Err(error) = state.render() {
           log::error!("{error}");

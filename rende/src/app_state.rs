@@ -111,7 +111,7 @@ impl State {
       .max(16 * 4);
 
     // TODO: dynamically expanding buffers
-    const MAX_OBJECTS: u64 = 2;
+    const MAX_OBJECTS: u64 = 4;
     let model_matrix_buffer = buffer_allocator.create_empty(
       &device,
       MAX_OBJECTS * model_matrix_buffer_stride as u64,
@@ -301,7 +301,8 @@ impl State {
       Self::create_depth_buffer(&self.device, self.config.width, self.config.height);
   }
 
-  pub fn update(&mut self, event_loop: &winit::event_loop::ActiveEventLoop) {
+  // TODO: don't return delta time
+  pub fn update(&mut self, event_loop: &winit::event_loop::ActiveEventLoop) -> f32 {
     let mut cameras = self.world.query::<&mut cameras::Camera>();
     let camera = cameras.first_mut();
     let now = web_time::Instant::now();
@@ -378,6 +379,8 @@ impl State {
     }
 
     self.last_frame = now;
+
+    dt_s
   }
 
   pub fn render(&mut self) -> anyhow::Result<()> {
