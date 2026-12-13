@@ -1,4 +1,4 @@
-use glam::Mat4;
+use glam::{Mat3, Mat4};
 
 use crate::{
   asset_manager::{AssetHandle, MeshHandle},
@@ -21,6 +21,10 @@ impl MeshRenderer {
 
   pub fn model_matrix(&self) -> Mat4 {
     self.transform.model_matrix()
+  }
+
+  pub fn normal_matrix(&self) -> Mat3 {
+    self.transform.normal_matrix()
   }
 }
 

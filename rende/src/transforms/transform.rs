@@ -1,4 +1,4 @@
-use glam::{Mat4, Quat, Vec3};
+use glam::{Mat3, Mat4, Quat, Vec3};
 
 use crate::ecs::Component;
 
@@ -25,6 +25,11 @@ impl Transform {
 
   pub fn model_matrix_unscaled(&self) -> Mat4 {
     Mat4::from_rotation_translation(self.rotation, self.position)
+  }
+
+  pub fn normal_matrix(&self) -> Mat3 {
+    // TODO: cache
+    Mat3::from_mat4(self.model_matrix()).inverse().transpose()
   }
 
   pub fn look_at(&mut self, target: Vec3) {

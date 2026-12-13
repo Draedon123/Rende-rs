@@ -23,7 +23,9 @@ pub struct State {
   bind_group: wgpu::BindGroup,
   camera_buffer: BufferHandle,
   model_matrix_buffer: BufferHandle,
+  normal_matrix_buffer: BufferHandle,
   model_matrix_buffer_stride: u32,
+  normal_matrix_buffer_stride: u32,
   depth_buffer: wgpu::Texture,
 
   keyboard_manager: KeyboardManager,
@@ -110,11 +112,21 @@ impl State {
       .min_storage_buffer_offset_alignment
       .max(16 * 4);
 
+    let normal_matrix_buffer_stride = device
+      .limits()
+      .min_storage_buffer_offset_alignment
+      .max(12 * 4);
+
     // TODO: dynamically expanding buffers
     const MAX_OBJECTS: u64 = 4;
     let model_matrix_buffer = buffer_allocator.create_empty(
       &device,
       MAX_OBJECTS * model_matrix_buffer_stride as u64,
+      wgpu::BufferUsages::COPY_DST | wgpu::BufferUsages::STORAGE,
+    );
+    let normal_matrix_buffer = buffer_allocator.create_empty(
+      &device,
+      MAX_OBJECTS * normal_matrix_buffer_stride as u64,
       wgpu::BufferUsages::COPY_DST | wgpu::BufferUsages::STORAGE,
     );
 
@@ -140,6 +152,16 @@ impl State {
         },
         wgpu::BindGroupLayoutEntry {
           binding: 1,
+          visibility: wgpu::ShaderStages::VERTEX,
+          ty: wgpu::BindingType::Buffer {
+            ty: wgpu::BufferBindingType::Storage { read_only: true },
+            has_dynamic_offset: true,
+            min_binding_size: None,
+          },
+          count: None,
+        },
+        wgpu::BindGroupLayoutEntry {
+          binding: 2,
           visibility: wgpu::ShaderStages::VERTEX,
           ty: wgpu::BindingType::Buffer {
             ty: wgpu::BufferBindingType::Storage { read_only: true },
@@ -236,6 +258,14 @@ impl State {
             size: NonZeroU64::new(16 * 4),
           }),
         },
+        wgpu::BindGroupEntry {
+          binding: 2,
+          resource: wgpu::BindingResource::Buffer(wgpu::BufferBinding {
+            buffer: &buffer_allocator.get(&normal_matrix_buffer).unwrap().raw,
+            offset: 0,
+            size: NonZeroU64::new(16 * 4),
+          }),
+        },
       ],
     });
 
@@ -249,7 +279,9 @@ impl State {
       bind_group,
       camera_buffer,
       model_matrix_buffer,
+      normal_matrix_buffer,
       model_matrix_buffer_stride,
+      normal_matrix_buffer_stride,
       depth_buffer,
       keyboard_manager: KeyboardManager::new(),
       buffer_allocator,
@@ -421,6 +453,11 @@ impl State {
       .get(&self.model_matrix_buffer)
       .unwrap();
 
+    let normal_matrix_buffer = self
+      .buffer_allocator
+      .get(&self.normal_matrix_buffer)
+      .unwrap();
+
     let mut render_pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
       label: Some("Render Pass"),
       color_attachments: &[Some(wgpu::RenderPassColorAttachment {
@@ -461,10 +498,25 @@ impl State {
         bytemuck::cast_slice(&mesh_renderer.model_matrix().to_cols_array()),
       );
 
+      let normal_matrix = mesh_renderer.normal_matrix();
+      let normal_matrix_columns = [
+        normal_matrix.x_axis.extend(0.0),
+        normal_matrix.y_axis.extend(0.0),
+        normal_matrix.z_axis.extend(0.0),
+      ];
+      self.queue.write_buffer(
+        &normal_matrix_buffer.raw,
+        self.normal_matrix_buffer_stride as u64 * i as u64,
+        bytemuck::cast_slice(&normal_matrix_columns),
+      );
+
       render_pass.set_bind_group(
         0,
         Some(&self.bind_group),
-        &[self.model_matrix_buffer_stride * i as u32],
+        &[
+          self.model_matrix_buffer_stride * i as u32,
+          self.normal_matrix_buffer_stride * i as u32,
+        ],
       );
 
       let mesh = self
