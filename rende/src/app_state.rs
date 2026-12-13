@@ -23,6 +23,7 @@ pub struct State {
   bind_group: wgpu::BindGroup,
   camera_buffer: BufferHandle,
   model_matrix_buffer: BufferHandle,
+  depth_buffer: wgpu::Texture,
 
   keyboard_manager: KeyboardManager,
   buffer_allocator: BufferAllocator,
@@ -118,6 +119,8 @@ impl State {
       source: wgpu::ShaderSource::Wgsl(include_str!("shader.wgsl").into()),
     });
 
+    let depth_buffer = Self::create_depth_buffer(&device, size.width.max(1), size.height.max(1));
+
     let bind_group_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
       label: Some("Bind Group Layout 1"),
       entries: &[
@@ -193,7 +196,13 @@ impl State {
         polygon_mode: wgpu::PolygonMode::Fill,
         conservative: false,
       },
-      depth_stencil: None,
+      depth_stencil: Some(wgpu::DepthStencilState {
+        format: wgpu::TextureFormat::Depth32Float,
+        depth_write_enabled: Some(true),
+        depth_compare: Some(wgpu::CompareFunction::Less),
+        stencil: wgpu::StencilState::default(),
+        bias: wgpu::DepthBiasState::default(),
+      }),
       multisample: wgpu::MultisampleState {
         count: 1,
         mask: !0,
@@ -236,12 +245,31 @@ impl State {
       bind_group,
       camera_buffer,
       model_matrix_buffer,
+      depth_buffer,
       keyboard_manager: KeyboardManager::new(),
       buffer_allocator,
       asset_manager,
       world,
       last_frame: web_time::Instant::now(),
       window,
+    })
+  }
+
+  fn create_depth_buffer(device: &wgpu::Device, width: u32, height: u32) -> wgpu::Texture {
+    device.create_texture(&wgpu::TextureDescriptor {
+      label: Some("Depth Buffer"),
+      size: wgpu::Extent3d {
+        width,
+        height,
+        depth_or_array_layers: 1,
+      },
+      dimension: wgpu::TextureDimension::D2,
+      format: wgpu::TextureFormat::Depth32Float,
+      usage: wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::TEXTURE_BINDING,
+      view_formats: &[],
+      mip_level_count: 1,
+      sample_count: 1,
+      texture_binding_view_dimension: None,
     })
   }
 
@@ -263,6 +291,9 @@ impl State {
 
     self.surface.configure(&self.device, &self.config);
     self.is_surface_configured = true;
+
+    self.depth_buffer =
+      Self::create_depth_buffer(&self.device, self.config.width, self.config.height);
   }
 
   pub fn update(&mut self, event_loop: &winit::event_loop::ActiveEventLoop) {
@@ -410,7 +441,20 @@ impl State {
             store: wgpu::StoreOp::Store,
           },
         })],
-        depth_stencil_attachment: None,
+        depth_stencil_attachment: Some(wgpu::RenderPassDepthStencilAttachment {
+          view: &self
+            .depth_buffer
+            .create_view(&wgpu::TextureViewDescriptor::default()),
+          depth_ops: Some(wgpu::Operations {
+            load: if i == 0 {
+              wgpu::LoadOp::Clear(1.0)
+            } else {
+              wgpu::LoadOp::Load
+            },
+            store: wgpu::StoreOp::Store,
+          }),
+          stencil_ops: None,
+        }),
         occlusion_query_set: None,
         timestamp_writes: None,
         multiview_mask: None,
