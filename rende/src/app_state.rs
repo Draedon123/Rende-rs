@@ -10,7 +10,7 @@ use crate::{
   cameras,
   ecs::World,
   keyboard_manager::KeyboardManager,
-  rendering::meshes::MeshData,
+  rendering::meshes::{MeshData, MeshRenderer},
 };
 
 pub struct State {
@@ -371,10 +371,15 @@ impl State {
     render_pass.set_pipeline(&self.render_pipeline);
     render_pass.set_bind_group(0, Some(&self.bind_group), &[]);
 
-    for mesh in self.asset_manager.all_meshes() {
+    let meshes = self.world.query::<&MeshRenderer>();
+    for (_, mesh_renderer) in meshes {
+      let mesh = self
+        .asset_manager
+        .get_mesh(&mesh_renderer.mesh_handle)
+        .unwrap();
       let vertex_buffer = self.buffer_allocator.get(&mesh.buffer_handle).unwrap();
 
-      render_pass.set_vertex_buffer(0, Some(vertex_buffer.raw.slice(..)));
+      render_pass.set_vertex_buffer(0, vertex_buffer.raw.slice(..));
       render_pass.draw(0..mesh.data.num_vertices, 0..1);
     }
 
