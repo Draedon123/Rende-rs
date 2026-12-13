@@ -1,11 +1,11 @@
 use std::{num::NonZeroU64, sync::Arc};
 
 use glam::Vec3;
-use wgpu::util::DeviceExt;
 use winit::{keyboard::KeyCode, window::Window};
 
 use crate::{
   BufferAllocator,
+  asset_manager::AssetManager,
   buffer_allocator::BufferHandle,
   cameras,
   ecs::World,
@@ -23,10 +23,10 @@ pub struct State {
   bind_group: wgpu::BindGroup,
   vertex_buffer: BufferHandle,
   camera_buffer: BufferHandle,
-  num_vertices: u32,
 
   keyboard_manager: KeyboardManager,
   buffer_allocator: BufferAllocator,
+  asset_manager: AssetManager,
   pub world: World,
 
   last_frame: web_time::Instant,
@@ -96,6 +96,7 @@ impl State {
       color_space: wgpu::SurfaceColorSpace::Auto,
     };
 
+    let mut asset_manager = AssetManager::new();
     let mut buffer_allocator = BufferAllocator::new();
 
     let cube = primitives::Cube::new(1.0);
@@ -104,9 +105,11 @@ impl State {
       .normals(cube.vertex_normals())
       .into_mesh();
 
+    let cube_mesh = asset_manager.add_mesh(cube_mesh);
+
     let vertex_buffer = buffer_allocator.create_with_data(
       &device,
-      &cube_mesh.vertex_data,
+      &asset_manager.get_mesh(&cube_mesh).unwrap().vertex_data,
       wgpu::BufferUsages::VERTEX,
     );
 
@@ -219,9 +222,9 @@ impl State {
       bind_group,
       vertex_buffer,
       camera_buffer,
-      num_vertices: cube_mesh.num_vertices,
       keyboard_manager: KeyboardManager::new(),
       buffer_allocator,
+      asset_manager,
       world,
       last_frame: web_time::Instant::now(),
       window,
@@ -388,7 +391,10 @@ impl State {
       ),
     );
     render_pass.set_bind_group(0, Some(&self.bind_group), &[]);
-    render_pass.draw(0..self.num_vertices, 0..1);
+
+    for mesh in self.asset_manager.all_meshes() {
+      render_pass.draw(0..mesh.num_vertices, 0..1);
+    }
 
     drop(render_pass);
 

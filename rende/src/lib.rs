@@ -1,4 +1,5 @@
 pub mod app;
+pub mod asset_manager;
 pub mod cameras;
 pub mod ecs;
 pub mod keyboard_manager;
