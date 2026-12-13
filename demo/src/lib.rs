@@ -80,7 +80,7 @@ fn initialise_scene(state: &mut State) {
 
 fn initialise_camera(world: &mut ecs::World) {
   world.spawn_with(Camera::new(
-    Transform::with_position(Vec3::new(0.0, 0.0, -3.0)),
+    Transform::with_position(Vec3::new(0.0, 0.0, -5.0)),
     Projection::Perspective {
       vertical_fov_deg: 60.0,
       // will be automatically set by the engine
