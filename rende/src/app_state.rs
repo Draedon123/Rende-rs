@@ -41,13 +41,7 @@ impl State {
     let size = window.inner_size();
 
     let instance = wgpu::Instance::new(wgpu::InstanceDescriptor {
-      backends:
-      // if cfg!(target_arch = "wasm32") {
-      //   wgpu::Backends::GL
-      // } else {
-      //   wgpu::Backends::PRIMARY
-      // },
-      wgpu::Backends::PRIMARY,
+      backends: wgpu::Backends::PRIMARY,
       flags: Default::default(),
       memory_budget_thresholds: Default::default(),
       backend_options: Default::default(),
@@ -116,6 +110,7 @@ impl State {
       .min_storage_buffer_offset_alignment
       .max(16 * 4);
 
+    // TODO: dynamically expanding buffers
     const MAX_OBJECTS: u64 = 2;
     let model_matrix_buffer = buffer_allocator.create_empty(
       &device,

@@ -64,7 +64,6 @@ impl<C: Component> ComponentAccess for &mut C {
   }
 }
 
-// TODO: macro this
 impl<C: ComponentAccess> QueryData for C {
   type Item<'a> = C::Ref<'a>;
   type Lists<'a> = &'a mut ComponentList<C::Component>;
