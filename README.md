@@ -1,0 +1,25 @@
+![Banner](Banner.png)
+
+# Rende-rs
+
+Rende-rs is an ECS based 3D rendering engine made with Rust and [wgpu](https://wgpu.rs).
+
+An example application built with Rende can be found [here](https://rende-rs.draedon.xyz). Use WASD, Space, and Left Shift to move the camera. Note that the webpage requires your browser to support [WebGPU](https://webgpu.org). If you see a black screen, this is indicative that your browser/device does not support it. You may be required to enable the `enable-vulkan` browser flag, under chrome://flags.
+
+## Required Software
+
+- [Rust](https://rust-lang.org) >= v1.90.0
+- [wasm-pack](https://wasm-bindgen.github.io/wasm-pack/) for web builds
+- [Vulkan](https://www.vulkan.org) for native demo
+
+## Building & Running from Source
+
+1. Clone this repository: `git clone https://github.com/Draedon123/Rende-rs.git`
+2. To build the Rende library, `cd` into the `rende` directory with `cd rende` and run `cargo build -r`
+3. To build the demo, run the provided script with `./build_demo.sh`. The webpage will be built in `demo-web`
+4. To run the web demo, host `demo-web/index.html` with any method. A `./start_dev_server.sh` script has been provided to automatically start a HTTP server with Python 3
+5. To run the native demo, `cd` into `demo` with `cd demo` and run `cargo run -r`
+
+# License
+
+This project is licensed under the [MIT License](https://opensource.org/license/MIT).
