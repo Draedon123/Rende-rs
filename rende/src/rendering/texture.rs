@@ -1,0 +1,206 @@
+use anyhow::{Context, anyhow};
+
+pub struct Texture<'a> {
+  pub raw: wgpu::Texture,
+  device: &'a wgpu::Device,
+}
+
+// TODO: mips, multisampling, texture arrays
+impl<'a> Texture<'a> {
+  pub fn new(device: &'a wgpu::Device, descriptor: wgpu::TextureDescriptor) -> Self {
+    let raw = device.create_texture(&descriptor);
+
+    Self { device, raw }
+  }
+
+  pub fn multisampled(&self) -> bool {
+    self.raw.sample_count() > 1
+  }
+
+  pub fn write(&self, contents: &[u8]) {
+    self.device.queue().write_texture(
+      wgpu::TexelCopyTextureInfo {
+        texture: &self.raw,
+        mip_level: 0,
+        origin: wgpu::Origin3d::ZERO,
+        aspect: wgpu::TextureAspect::All,
+      },
+      contents,
+      wgpu::TexelCopyBufferLayout {
+        offset: 0,
+        // TODO: depends on format
+        bytes_per_row: Some(4 * self.width()),
+        rows_per_image: Some(self.height()),
+      },
+      self.raw.size(),
+    );
+  }
+
+  pub fn width(&self) -> u32 {
+    self.raw.width()
+  }
+
+  pub fn height(&self) -> u32 {
+    self.raw.height()
+  }
+}
+
+pub struct TextureBuilder<'a> {
+  label: Option<&'a str>,
+  width: u32,
+  height: u32,
+  layers: u32,
+  mips: u32,
+  samples: u32,
+  dimensions: u8,
+  format: Option<wgpu::TextureFormat>,
+  usages: wgpu::TextureUsages,
+  texture_binding_view_dimension: Option<wgpu::TextureViewDimension>,
+  // TODO: view formats
+}
+
+impl<'a> TextureBuilder<'a> {
+  pub fn new() -> Self {
+    Self {
+      label: None,
+      width: 0,
+      height: 0,
+      layers: 1,
+      mips: 1,
+      samples: 1,
+      dimensions: 2,
+      format: None,
+      usages: wgpu::TextureUsages::empty(),
+      texture_binding_view_dimension: None,
+    }
+  }
+
+  pub fn label(&mut self, label: &'a str) -> &mut Self {
+    self.label = Some(label);
+
+    self
+  }
+
+  pub fn width(&mut self, width: u32) -> &mut Self {
+    self.width = width;
+
+    self
+  }
+
+  pub fn height(&mut self, height: u32) -> &mut Self {
+    self.height = height;
+
+    self
+  }
+
+  pub fn layers(&mut self, layers: u32) -> &mut Self {
+    self.layers = layers;
+
+    self
+  }
+
+  pub fn mips(&mut self, mips: u32) -> &mut Self {
+    self.mips = mips;
+
+    self
+  }
+
+  pub fn samples(&mut self, samples: u32) -> &mut Self {
+    self.samples = samples;
+
+    self
+  }
+
+  pub fn dimensions(&mut self, dimensions: u8) -> &mut Self {
+    self.dimensions = dimensions;
+
+    self
+  }
+
+  pub fn format(&mut self, format: wgpu::TextureFormat) -> &mut Self {
+    self.format = Some(format);
+
+    self
+  }
+
+  pub fn usages(&mut self, usages: wgpu::TextureUsages) -> &mut Self {
+    self.usages = usages;
+
+    self
+  }
+
+  pub fn texture_binding_view_dimension(
+    &mut self,
+    texture_binding_view_dimension: wgpu::TextureViewDimension,
+  ) -> &mut Self {
+    self.texture_binding_view_dimension = Some(texture_binding_view_dimension);
+
+    self
+  }
+
+  pub fn build<'b>(self, device: &'b wgpu::Device) -> anyhow::Result<Texture<'b>> {
+    self.validate().with_context(|| {
+      format!(
+        "TextureBuilder::build validation failed for Texture with label: {:?}",
+        self.label
+      )
+    })?;
+
+    let descriptor = wgpu::TextureDescriptor {
+      label: self.label,
+      size: wgpu::Extent3d {
+        width: self.width,
+        height: self.height,
+        depth_or_array_layers: self.layers,
+      },
+      mip_level_count: self.mips,
+      sample_count: self.samples,
+      dimension: if self.dimensions == 1 {
+        wgpu::TextureDimension::D1
+      } else if self.dimensions == 2 {
+        wgpu::TextureDimension::D2
+      } else {
+        wgpu::TextureDimension::D3
+      },
+      format: self.format.unwrap(),
+      usage: self.usages,
+      view_formats: &[],
+      texture_binding_view_dimension: self.texture_binding_view_dimension,
+    };
+
+    Ok(Texture::new(device, descriptor))
+  }
+
+  pub fn validate(&self) -> anyhow::Result<()> {
+    if self.width == 0 || self.height == 0 || self.layers == 0 {
+      return Err(anyhow!(
+        "Texture dimensions must be greater than 0. Current dimensions are {}x{}x{}",
+        self.width,
+        self.height,
+        self.layers
+      ));
+    };
+
+    if self.mips == 0 {
+      return Err(anyhow!("Mip count must be at least 1"));
+    };
+
+    if self.samples == 0 {
+      return Err(anyhow!("Sample count must be at least 1"));
+    };
+
+    if self.dimensions == 0 || self.dimensions > 3 {
+      return Err(anyhow!("Texture dimension must be 1, 2, or 3"));
+    };
+
+    if self.format.is_none() {
+      return Err(anyhow!("Texture format must be set"));
+    };
+
+    if self.usages.is_empty() {
+      return Err(anyhow!("No texture usages set"));
+    }
+
+    Ok(())
+  }
+}
