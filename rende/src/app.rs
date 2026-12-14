@@ -100,7 +100,6 @@ impl App {
 
   #[cfg(target_arch = "wasm32")]
   pub fn run_web(self) -> Result<(), wasm_bindgen::JsValue> {
-    console_error_panic_hook::set_once();
     self.run().unwrap_throw();
 
     Ok(())

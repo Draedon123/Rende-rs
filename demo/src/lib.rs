@@ -14,6 +14,17 @@ use wasm_bindgen::prelude::*;
 #[cfg(target_arch = "wasm32")]
 #[wasm_bindgen(start)]
 fn start() -> Result<(), wasm_bindgen::JsValue> {
+  std::panic::set_hook(Box::new(|info| {
+    let message = info.to_string();
+
+    web_sys::console::error_1(&message.clone().into());
+
+    web_sys::window()
+      .unwrap()
+      .alert_with_message(&format!("An error occurred: {}", message))
+      .unwrap();
+  }));
+
   App::initialise_logging();
   let mut app = App::new();
 
