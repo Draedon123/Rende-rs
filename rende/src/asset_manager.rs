@@ -2,21 +2,28 @@ use std::marker::PhantomData;
 
 use crate::{
   BufferAllocator,
-  rendering::meshes::{GpuMesh, MeshData},
+  rendering::{
+    Texture,
+    meshes::{GpuMesh, MeshData},
+  },
 };
 
 #[derive(Default)]
 pub struct AssetManager {
   meshes: naga::FastHashMap<AssetHandle<MeshHandle>, GpuMesh>,
+  textures: naga::FastHashMap<AssetHandle<TextureHandle>, Texture>,
 
   next_mesh_id: usize,
+  next_texture_id: usize,
 }
 
 impl AssetManager {
   pub fn new() -> Self {
     Self {
       meshes: naga::FastHashMap::default(),
+      textures: naga::FastHashMap::default(),
       next_mesh_id: 0,
+      next_texture_id: 0,
     }
   }
 
@@ -37,16 +44,30 @@ impl AssetManager {
     handle
   }
 
+  pub fn add_texture(&mut self, texture: Texture) -> AssetHandle<TextureHandle> {
+    let texture_id = self.next_texture_id;
+    self.next_texture_id += 1;
+
+    let handle = AssetHandle::<TextureHandle>::new(texture_id);
+    self.textures.insert(handle, texture);
+
+    handle
+  }
+
   pub fn get_mesh(&self, handle: &AssetHandle<MeshHandle>) -> Option<&GpuMesh> {
     self.meshes.get(handle)
+  }
+
+  pub fn get_texture(&self, handle: &AssetHandle<TextureHandle>) -> Option<&Texture> {
+    self.textures.get(handle)
   }
 
   pub fn destroy_mesh(&mut self, handle: &AssetHandle<MeshHandle>) {
     self.meshes.remove(handle);
   }
 
-  pub fn all_meshes(&self) -> impl Iterator<Item = &GpuMesh> {
-    self.meshes.values()
+  pub fn destroy_texture(&mut self, handle: &AssetHandle<TextureHandle>) {
+    self.textures.remove(handle);
   }
 }
 
@@ -67,3 +88,6 @@ impl<T> AssetHandle<T> {
 
 #[derive(Clone, Copy, Hash, PartialEq, Eq, Debug)]
 pub struct MeshHandle;
+
+#[derive(Clone, Copy, Hash, PartialEq, Eq, Debug)]
+pub struct TextureHandle;

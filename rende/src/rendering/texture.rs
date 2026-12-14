@@ -1,24 +1,23 @@
 use anyhow::{Context, anyhow};
 
-pub struct Texture<'a> {
+pub struct Texture {
   pub raw: wgpu::Texture,
-  device: &'a wgpu::Device,
 }
 
 // TODO: mips, multisampling, texture arrays
-impl<'a> Texture<'a> {
-  pub fn new(device: &'a wgpu::Device, descriptor: wgpu::TextureDescriptor) -> Self {
+impl Texture {
+  pub fn new(device: &wgpu::Device, descriptor: wgpu::TextureDescriptor) -> Self {
     let raw = device.create_texture(&descriptor);
 
-    Self { device, raw }
+    Self { raw }
   }
 
   pub fn multisampled(&self) -> bool {
     self.raw.sample_count() > 1
   }
 
-  pub fn write(&self, contents: &[u8]) {
-    self.device.queue().write_texture(
+  pub fn write(&self, device: &wgpu::Device, contents: &[u8]) {
+    device.queue().write_texture(
       wgpu::TexelCopyTextureInfo {
         texture: &self.raw,
         mip_level: 0,
@@ -138,7 +137,7 @@ impl<'a> TextureBuilder<'a> {
     self
   }
 
-  pub fn build<'b>(self, device: &'b wgpu::Device) -> anyhow::Result<Texture<'b>> {
+  pub fn build(self, device: &wgpu::Device) -> anyhow::Result<Texture> {
     self.validate().with_context(|| {
       format!(
         "TextureBuilder::build validation failed for Texture with label: {:?}",

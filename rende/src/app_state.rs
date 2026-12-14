@@ -5,13 +5,13 @@ use winit::{keyboard::KeyCode, window::Window};
 
 use crate::{
   BufferAllocator,
-  asset_manager::{AssetHandle, AssetManager, MeshHandle},
+  asset_manager::{AssetHandle, AssetManager, MeshHandle, TextureHandle},
   buffer_allocator::BufferHandle,
   cameras,
   ecs::World,
   keyboard_manager::KeyboardManager,
   rendering::{
-    Shader,
+    Shader, Texture,
     meshes::{MeshData, MeshRenderer},
   },
 };
@@ -288,6 +288,10 @@ impl State {
     self
       .asset_manager
       .add_mesh(mesh, &self.device, &mut self.buffer_allocator)
+  }
+
+  pub fn add_texture(&mut self, texture: Texture) -> AssetHandle<TextureHandle> {
+    self.asset_manager.add_texture(texture)
   }
 
   pub fn resize(&mut self, width: u32, height: u32) {
