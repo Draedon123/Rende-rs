@@ -1,4 +1,4 @@
-use glam::Vec3;
+use glam::{Vec2, Vec3};
 
 use crate::rendering::meshes::{MeshBuilder, MeshData};
 
@@ -106,6 +106,53 @@ impl Cube {
     ]
   }
 
+  pub fn vertex_uvs(&self) -> Vec<Vec2> {
+    vec![
+      // FRONT
+      Vec2::new(1.0, 0.0),
+      Vec2::new(0.0, 1.0),
+      Vec2::new(1.0, 1.0),
+      Vec2::new(0.0, 0.0),
+      Vec2::new(0.0, 1.0),
+      Vec2::new(1.0, 0.0),
+      // LEFT
+      Vec2::new(1.0, 0.0),
+      Vec2::new(0.0, 1.0),
+      Vec2::new(1.0, 1.0),
+      Vec2::new(0.0, 0.0),
+      Vec2::new(0.0, 1.0),
+      Vec2::new(1.0, 0.0),
+      // BACK
+      Vec2::new(1.0, 0.0),
+      Vec2::new(0.0, 1.0),
+      Vec2::new(1.0, 1.0),
+      Vec2::new(0.0, 0.0),
+      Vec2::new(0.0, 1.0),
+      Vec2::new(1.0, 0.0),
+      // RIGHT
+      Vec2::new(1.0, 0.0),
+      Vec2::new(0.0, 1.0),
+      Vec2::new(1.0, 1.0),
+      Vec2::new(0.0, 0.0),
+      Vec2::new(0.0, 1.0),
+      Vec2::new(1.0, 0.0),
+      // TOP
+      Vec2::new(1.0, 0.0),
+      Vec2::new(0.0, 1.0),
+      Vec2::new(1.0, 1.0),
+      Vec2::new(0.0, 0.0),
+      Vec2::new(0.0, 1.0),
+      Vec2::new(1.0, 0.0),
+      // BOTTOM
+      Vec2::new(1.0, 0.0),
+      Vec2::new(0.0, 1.0),
+      Vec2::new(1.0, 1.0),
+      Vec2::new(0.0, 0.0),
+      Vec2::new(0.0, 1.0),
+      Vec2::new(1.0, 0.0),
+    ]
+  }
+
   pub fn into_builder(self) -> CubeBuilder {
     CubeBuilder::new(self)
   }
@@ -133,6 +180,12 @@ impl CubeBuilder {
 
   pub fn normals(mut self) -> Self {
     self.mesh_builder = self.mesh_builder.normals(self.cube.vertex_normals());
+
+    self
+  }
+
+  pub fn uvs(mut self) -> Self {
+    self.mesh_builder = self.mesh_builder.uvs(self.cube.vertex_uvs());
 
     self
   }

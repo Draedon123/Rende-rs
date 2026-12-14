@@ -1,4 +1,4 @@
-use glam::Vec3;
+use glam::{Vec2, Vec3};
 
 use crate::rendering::meshes::{
   MeshData,
@@ -9,6 +9,7 @@ use crate::rendering::meshes::{
 pub struct MeshBuilder {
   positions: Option<Vec<Vec3>>,
   normals: Option<Vec<Vec3>>,
+  uvs: Option<Vec<Vec2>>,
 }
 
 impl MeshBuilder {
@@ -16,6 +17,7 @@ impl MeshBuilder {
     Self {
       positions: None,
       normals: None,
+      uvs: None,
     }
   }
 
@@ -31,8 +33,20 @@ impl MeshBuilder {
     self
   }
 
+  pub fn uvs(mut self, data: Vec<Vec2>) -> Self {
+    self.uvs = Some(data);
+
+    self
+  }
+
   fn write_f32(dest: &mut Vec<u8>, src: f32) {
     dest.extend_from_slice(&src.to_le_bytes());
+  }
+
+  fn write_vec2(dest: &mut Vec<u8>, src: &Vec2) {
+    for value in src.to_array() {
+      Self::write_f32(dest, value);
+    }
   }
 
   fn write_vec3(dest: &mut Vec<u8>, src: &Vec3) {
@@ -62,6 +76,10 @@ impl MeshBuilder {
 
       if let Some(normals) = &self.normals {
         Self::write_vec3(&mut vertex_data, &normals[i]);
+      }
+
+      if let Some(uvs) = &self.uvs {
+        Self::write_vec2(&mut vertex_data, &uvs[i]);
       }
     }
 

@@ -165,6 +165,7 @@ impl State {
         entry_point: Some("vs_main"),
         compilation_options: wgpu::PipelineCompilationOptions::default(),
         buffers: &[Some(wgpu::VertexBufferLayout {
+          // TODO: use custom-built VertexBufferLayout struct to populate this
           attributes: &[
             wgpu::VertexAttribute {
               format: wgpu::VertexFormat::Float32x3,
@@ -176,8 +177,13 @@ impl State {
               offset: size_of::<f32>() as u64 * 3,
               shader_location: 1,
             },
+            wgpu::VertexAttribute {
+              format: wgpu::VertexFormat::Float32x2,
+              offset: size_of::<f32>() as u64 * 6,
+              shader_location: 2,
+            },
           ],
-          array_stride: size_of::<f32>() as u64 * 6,
+          array_stride: size_of::<f32>() as u64 * 8,
           step_mode: wgpu::VertexStepMode::Vertex,
         })],
       },

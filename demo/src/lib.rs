@@ -53,6 +53,7 @@ fn initialise_scene(state: &mut State) {
     .into_builder()
     .positions()
     .normals()
+    .uvs()
     .build();
 
   let cube_mesh_handle = state.add_mesh(cube_mesh_data);
