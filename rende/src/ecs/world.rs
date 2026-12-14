@@ -1,7 +1,5 @@
 use std::any::TypeId;
 
-use wgpu::naga::FastHashMap;
-
 use crate::ecs::{
   Component, Entity,
   component_list::{ComponentList, TypeErasedComponentList},
@@ -12,7 +10,7 @@ use crate::ecs::{
 pub struct World {
   next_entity_id: usize,
   pub(crate) entities: Vec<Entity>,
-  pub(crate) components: FastHashMap<TypeId, Box<dyn TypeErasedComponentList>>,
+  pub(crate) components: naga::FastHashMap<TypeId, Box<dyn TypeErasedComponentList>>,
 }
 
 impl World {
@@ -20,7 +18,7 @@ impl World {
     Self {
       next_entity_id: 0,
       entities: Vec::new(),
-      components: FastHashMap::default(),
+      components: naga::FastHashMap::default(),
     }
   }
 

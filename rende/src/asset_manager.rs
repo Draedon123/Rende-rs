@@ -1,7 +1,5 @@
 use std::marker::PhantomData;
 
-use wgpu::naga::FastHashMap;
-
 use crate::{
   BufferAllocator,
   rendering::meshes::{GpuMesh, MeshData},
@@ -9,7 +7,7 @@ use crate::{
 
 #[derive(Default)]
 pub struct AssetManager {
-  meshes: FastHashMap<AssetHandle<MeshHandle>, GpuMesh>,
+  meshes: naga::FastHashMap<AssetHandle<MeshHandle>, GpuMesh>,
 
   next_mesh_id: usize,
 }
@@ -17,7 +15,7 @@ pub struct AssetManager {
 impl AssetManager {
   pub fn new() -> Self {
     Self {
-      meshes: FastHashMap::default(),
+      meshes: naga::FastHashMap::default(),
       next_mesh_id: 0,
     }
   }

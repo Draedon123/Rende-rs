@@ -104,13 +104,13 @@ fn _impl_query_data(num_components: usize) -> proc_macro2::TokenStream {
       );
 
       fn get_lists<'a>(
-        components: &'a mut wgpu::naga::FastHashMap<TypeId, Box<dyn TypeErasedComponentList>>,
+        components: &'a mut naga::FastHashMap<TypeId, Box<dyn TypeErasedComponentList>>,
       ) -> Option<Self::Lists<'a>> {
         #(
           let #type_var_names = TypeId::of::<#type_names::Component>();
         )*
 
-        let mut types = wgpu::naga::FastHashSet::<TypeId>::default();
+        let mut types = naga::FastHashSet::<TypeId>::default();
 
         #(types.insert(#type_var_names);)*
 
@@ -140,7 +140,7 @@ fn _impl_query_data(num_components: usize) -> proc_macro2::TokenStream {
       }
 
       fn fetch<'a>(
-        components: &'a mut wgpu::naga::FastHashMap<TypeId, Box<dyn TypeErasedComponentList>>,
+        components: &'a mut naga::FastHashMap<TypeId, Box<dyn TypeErasedComponentList>>,
         entities: &'a [Entity],
       ) -> impl Iterator<Item = (Entity, Self::Item<'a>)>{
         Self::get_lists(components).into_iter().flat_map(|(#(#list_names),*)| {

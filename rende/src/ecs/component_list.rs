@@ -1,7 +1,5 @@
 use std::any::Any;
 
-use wgpu::naga::FastHashSet;
-
 use crate::ecs::{Component, Entity};
 
 pub trait TypeErasedComponentList {
@@ -77,7 +75,7 @@ impl<C: Component> ComponentList<C> {
 pub struct MultipleMutIter<'a, C: Component> {
   entities: std::slice::Iter<'a, Entity>,
   slices: Vec<(usize, &'a mut [Option<C>])>,
-  searched_indices: FastHashSet<usize>,
+  searched_indices: naga::FastHashSet<usize>,
   num_components: usize,
 }
 
@@ -92,7 +90,7 @@ impl<'a, C: Component> MultipleMutIter<'a, C> {
     Self {
       slices,
       entities,
-      searched_indices: FastHashSet::default(),
+      searched_indices: naga::FastHashSet::default(),
       num_components,
     }
   }

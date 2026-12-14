@@ -1,7 +1,7 @@
 use std::any::TypeId;
 
+use naga::FastHashMap;
 use rende_macros::impl_query_data;
-use wgpu::naga::FastHashMap;
 
 use crate::ecs::{
   Component, Entity, World,

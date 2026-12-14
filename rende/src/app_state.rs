@@ -10,7 +10,10 @@ use crate::{
   cameras,
   ecs::World,
   keyboard_manager::KeyboardManager,
-  rendering::meshes::{MeshData, MeshRenderer},
+  rendering::{
+    Shader,
+    meshes::{MeshData, MeshRenderer},
+  },
 };
 
 pub struct State {
@@ -118,10 +121,7 @@ impl State {
       wgpu::BufferUsages::COPY_DST | wgpu::BufferUsages::STORAGE,
     );
 
-    let shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
-      label: Some("Shader"),
-      source: wgpu::ShaderSource::Wgsl(include_str!("shader.wgsl").into()),
-    });
+    let shader = Shader::new(&device, Some("Shader"), include_str!("shader.wgsl")).compile()?;
 
     let depth_buffer = Self::create_depth_buffer(&device, size.width.max(1), size.height.max(1));
 

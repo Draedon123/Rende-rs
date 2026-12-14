@@ -139,9 +139,7 @@ impl ApplicationHandler<State> for App {
 
     #[cfg(not(target_arch = "wasm32"))]
     {
-      let mut state = tokio::runtime::Runtime::new()
-        .unwrap()
-        .block_on(async { State::new(window).await.unwrap() });
+      let mut state = pollster::block_on(State::new(window)).expect("Failed to start");
 
       if let Some(callback) = &self.on_start {
         callback.as_ref()(&mut state);
@@ -156,7 +154,7 @@ impl ApplicationHandler<State> for App {
         wasm_bindgen_futures::spawn_local(async move {
           assert!(
             proxy
-              .send_event(State::new(window).await.expect("Canvas creation failed"))
+              .send_event(State::new(window).await.expect("Failed to start"))
               .is_ok()
           );
         })

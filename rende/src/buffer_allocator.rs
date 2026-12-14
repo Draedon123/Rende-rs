@@ -1,17 +1,17 @@
-use wgpu::{BufferUsages, naga::FastHashMap};
+use wgpu::BufferUsages;
 
 use crate::rendering::buffer::GpuBuffer;
 
 #[derive(Default)]
 pub struct BufferAllocator {
-  buffers: FastHashMap<BufferHandle, GpuBuffer>,
+  buffers: naga::FastHashMap<BufferHandle, GpuBuffer>,
   next_buffer_id: usize,
 }
 
 impl BufferAllocator {
   pub fn new() -> Self {
     BufferAllocator {
-      buffers: FastHashMap::default(),
+      buffers: naga::FastHashMap::default(),
       next_buffer_id: 0,
     }
   }
