@@ -4,7 +4,10 @@ use rende_rs::{
   app::App,
   cameras::{Camera, Projection},
   ecs::{self, Component},
-  rendering::meshes::{MeshRenderer, primitives},
+  rendering::{
+    TextureBuilder,
+    meshes::{MeshRenderer, primitives},
+  },
   transforms::Transform,
 };
 
@@ -81,6 +84,10 @@ fn initialise_scene(state: &mut State) {
   state.world.insert(&cube_2, cube_mesh_renderers[1]);
   state.world.insert(&cube_3, cube_mesh_renderers[2]);
   state.world.insert(&cube_4, cube_mesh_renderers[3]);
+
+  let _ = state
+    .add_texture(TextureBuilder::from_image(include_bytes!("assets/pavement.jpg")).unwrap())
+    .unwrap();
 }
 
 fn initialise_camera(world: &mut ecs::World) {

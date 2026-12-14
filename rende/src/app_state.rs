@@ -11,7 +11,7 @@ use crate::{
   ecs::World,
   keyboard_manager::KeyboardManager,
   rendering::{
-    Shader, Texture,
+    Shader, TextureBuilder,
     meshes::{MeshData, MeshRenderer},
   },
 };
@@ -290,8 +290,11 @@ impl State {
       .add_mesh(mesh, &self.device, &mut self.buffer_allocator)
   }
 
-  pub fn add_texture(&mut self, texture: Texture) -> AssetHandle<TextureHandle> {
-    self.asset_manager.add_texture(texture)
+  pub fn add_texture(
+    &mut self,
+    texture: TextureBuilder,
+  ) -> anyhow::Result<AssetHandle<TextureHandle>> {
+    Ok(self.asset_manager.add_texture(texture.build(&self.device)?))
   }
 
   pub fn resize(&mut self, width: u32, height: u32) {

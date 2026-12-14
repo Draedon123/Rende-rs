@@ -23,3 +23,5 @@ An example application built with Rende can be found [here](https://rende-rs.dra
 # License
 
 This project is licensed under the [MIT License](https://opensource.org/license/MIT).
+
+The [pavement texture](demo/src/assets/pavement.jpg) is from [Poly Haven](https://polyhaven.com/a/pavement_03) and is licensed under [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/).

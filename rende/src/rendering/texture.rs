@@ -1,4 +1,5 @@
 use anyhow::{Context, anyhow};
+use image::GenericImageView;
 
 pub struct Texture {
   pub raw: wgpu::Texture,
@@ -55,6 +56,7 @@ pub struct TextureBuilder<'a> {
   format: Option<wgpu::TextureFormat>,
   usages: wgpu::TextureUsages,
   texture_binding_view_dimension: Option<wgpu::TextureViewDimension>,
+  data: Vec<u8>,
   // TODO: view formats
 }
 
@@ -71,68 +73,75 @@ impl<'a> TextureBuilder<'a> {
       format: None,
       usages: wgpu::TextureUsages::empty(),
       texture_binding_view_dimension: None,
+      data: Vec::new(),
     }
   }
 
-  pub fn label(&mut self, label: &'a str) -> &mut Self {
+  pub fn label(mut self, label: &'a str) -> Self {
     self.label = Some(label);
 
     self
   }
 
-  pub fn width(&mut self, width: u32) -> &mut Self {
+  pub fn width(mut self, width: u32) -> Self {
     self.width = width;
 
     self
   }
 
-  pub fn height(&mut self, height: u32) -> &mut Self {
+  pub fn height(mut self, height: u32) -> Self {
     self.height = height;
 
     self
   }
 
-  pub fn layers(&mut self, layers: u32) -> &mut Self {
+  pub fn layers(mut self, layers: u32) -> Self {
     self.layers = layers;
 
     self
   }
 
-  pub fn mips(&mut self, mips: u32) -> &mut Self {
+  pub fn mips(mut self, mips: u32) -> Self {
     self.mips = mips;
 
     self
   }
 
-  pub fn samples(&mut self, samples: u32) -> &mut Self {
+  pub fn samples(mut self, samples: u32) -> Self {
     self.samples = samples;
 
     self
   }
 
-  pub fn dimensions(&mut self, dimensions: u8) -> &mut Self {
+  pub fn dimensions(mut self, dimensions: u8) -> Self {
     self.dimensions = dimensions;
 
     self
   }
 
-  pub fn format(&mut self, format: wgpu::TextureFormat) -> &mut Self {
+  pub fn format(mut self, format: wgpu::TextureFormat) -> Self {
     self.format = Some(format);
 
     self
   }
 
-  pub fn usages(&mut self, usages: wgpu::TextureUsages) -> &mut Self {
+  pub fn usages(mut self, usages: wgpu::TextureUsages) -> Self {
     self.usages = usages;
 
     self
   }
 
   pub fn texture_binding_view_dimension(
-    &mut self,
+    mut self,
     texture_binding_view_dimension: wgpu::TextureViewDimension,
-  ) -> &mut Self {
+  ) -> Self {
     self.texture_binding_view_dimension = Some(texture_binding_view_dimension);
+
+    self
+  }
+
+  pub fn data(mut self, data: Vec<u8>) -> Self {
+    self.data = data;
 
     self
   }
@@ -201,5 +210,29 @@ impl<'a> TextureBuilder<'a> {
     }
 
     Ok(())
+  }
+
+  pub fn from_image(raw: &[u8]) -> anyhow::Result<Self> {
+    let image = image::ImageReader::new(std::io::Cursor::new(raw))
+      .with_guessed_format()?
+      .decode()?;
+
+    let pixels: Vec<u8> = image.pixels().flat_map(|(_, _, pixel)| pixel.0).collect();
+
+    Ok(
+      TextureBuilder::new()
+        .width(image.width())
+        .height(image.height())
+        // TODO: customisable formats
+        .format(wgpu::TextureFormat::Rgba8UnormSrgb)
+        .usages(wgpu::TextureUsages::TEXTURE_BINDING)
+        .data(pixels),
+    )
+  }
+}
+
+impl<'a> Default for TextureBuilder<'a> {
+  fn default() -> Self {
+    Self::new()
   }
 }
