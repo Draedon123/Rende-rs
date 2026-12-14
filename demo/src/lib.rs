@@ -46,21 +46,14 @@ fn initialise_scene(state: &mut State) {
 
   let cube_mesh_handle = state.add_mesh(cube_mesh_data);
 
-  let cube_mesh_renderer_1 = MeshRenderer::new(
+  let cube_mesh_renderers = MeshRenderer::new_n(
     cube_mesh_handle,
-    Transform::with_position(Vec3::new(-1.5, 0.0, -1.5)),
-  );
-  let cube_mesh_renderer_2 = MeshRenderer::new(
-    cube_mesh_handle,
-    Transform::with_position(Vec3::new(1.5, 0.0, 1.5)),
-  );
-  let cube_mesh_renderer_3 = MeshRenderer::new(
-    cube_mesh_handle,
-    Transform::with_position(Vec3::new(-1.5, 0.0, 1.5)),
-  );
-  let cube_mesh_renderer_4 = MeshRenderer::new(
-    cube_mesh_handle,
-    Transform::with_position(Vec3::new(1.5, 0.0, -1.5)),
+    vec![
+      Transform::with_position(Vec3::new(-1.5, 0.0, -1.5)),
+      Transform::with_position(Vec3::new(1.5, 0.0, 1.5)),
+      Transform::with_position(Vec3::new(-1.5, 0.0, 1.5)),
+      Transform::with_position(Vec3::new(1.5, 0.0, -1.5)),
+    ],
   );
 
   let cube_1 = state
@@ -72,10 +65,10 @@ fn initialise_scene(state: &mut State) {
   let cube_3 = state.world.spawn_with(BobbingCube(1.0, 0.0));
   let cube_4 = state.world.spawn_with(BobbingCube(1.5, 0.0));
 
-  state.world.insert(&cube_1, cube_mesh_renderer_1);
-  state.world.insert(&cube_2, cube_mesh_renderer_2);
-  state.world.insert(&cube_3, cube_mesh_renderer_3);
-  state.world.insert(&cube_4, cube_mesh_renderer_4);
+  state.world.insert(&cube_1, cube_mesh_renderers[0]);
+  state.world.insert(&cube_2, cube_mesh_renderers[1]);
+  state.world.insert(&cube_3, cube_mesh_renderers[2]);
+  state.world.insert(&cube_4, cube_mesh_renderers[3]);
 }
 
 fn initialise_camera(world: &mut ecs::World) {

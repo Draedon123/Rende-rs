@@ -6,6 +6,7 @@ use crate::{
   transforms::Transform,
 };
 
+#[derive(Clone, Copy, Debug)]
 pub struct MeshRenderer {
   pub mesh_handle: AssetHandle<MeshHandle>,
   pub transform: Transform,
@@ -17,6 +18,13 @@ impl MeshRenderer {
       mesh_handle,
       transform,
     }
+  }
+
+  pub fn new_n(mesh_handle: AssetHandle<MeshHandle>, transforms: Vec<Transform>) -> Vec<Self> {
+    transforms
+      .into_iter()
+      .map(|transform| Self::new(mesh_handle, transform))
+      .collect()
   }
 
   pub fn model_matrix(&self) -> Mat4 {

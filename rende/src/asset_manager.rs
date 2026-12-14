@@ -52,7 +52,7 @@ impl AssetManager {
   }
 }
 
-#[derive(Clone, Copy, Hash, PartialEq, Eq)]
+#[derive(Clone, Copy, Hash, PartialEq, Eq, Debug)]
 pub struct AssetHandle<T> {
   id: usize,
   _marker: PhantomData<T>,
@@ -67,5 +67,5 @@ impl<T> AssetHandle<T> {
   }
 }
 
-#[derive(Clone, Copy, Hash, PartialEq, Eq)]
+#[derive(Clone, Copy, Hash, PartialEq, Eq, Debug)]
 pub struct MeshHandle;

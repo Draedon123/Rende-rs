@@ -2,6 +2,7 @@ use glam::{Mat3, Mat4, Quat, Vec3};
 
 use crate::ecs::Component;
 
+#[derive(Clone, Copy, Debug)]
 pub struct Transform {
   pub position: Vec3,
   pub rotation: Quat,
