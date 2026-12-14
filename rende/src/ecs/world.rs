@@ -34,8 +34,8 @@ impl World {
     entity
   }
 
-  pub fn spawn_n(&mut self, n: usize) -> Vec<Entity> {
-    (1..n).map(|_| self.spawn()).collect()
+  pub fn spawn_n(&mut self, n: usize) -> impl Iterator<Item = Entity> {
+    (1..n).map(|_| self.spawn())
   }
 
   pub fn spawn_with<C: Component>(&mut self, component: C) -> Entity {
@@ -94,10 +94,20 @@ impl World {
     components.get_mut(entity)
   }
 
-  pub fn query<'a, Query: QueryData + 'a>(&'a mut self) -> Vec<(Entity, Query::Item<'a>)> {
+  pub fn query<'a, Query: QueryData + 'a>(
+    &'a mut self,
+  ) -> impl Iterator<Item = (Entity, Query::Item<'a>)> {
     let components = &mut self.components;
 
     Query::fetch(components, &self.entities)
+  }
+
+  pub fn query_single<'a, Query: QueryData + 'a>(
+    &'a mut self,
+  ) -> Option<(Entity, Query::Item<'a>)> {
+    let components = &mut self.components;
+
+    Query::fetch(components, &self.entities).next()
   }
 }
 
@@ -112,10 +122,6 @@ mod tests {
   #[derive(Clone, PartialEq, Debug, Copy)]
   struct TestComponentB(u32);
   impl Component for TestComponentB {}
-
-  #[derive(Clone, PartialEq, Debug, Copy)]
-  struct TestComponentC(u32);
-  impl Component for TestComponentC {}
 
   #[test]
   fn insert_and_get_component() {
@@ -165,8 +171,8 @@ mod tests {
     world.insert(&entity, component_b);
 
     assert_eq!(
-      world.query::<&mut TestComponentB>().first(),
-      Some(&(entity, &mut component_b))
+      world.query_single::<&mut TestComponentB>(),
+      Some((entity, &mut component_b))
     );
   }
 
@@ -175,23 +181,27 @@ mod tests {
     let mut world = World::new();
 
     world.spawn();
-    let entity = world.spawn();
-    world.spawn();
+    let entity_1 = world.spawn();
+    let entity_2 = world.spawn();
 
     let component_a = TestComponentA(0);
     let mut component_b = TestComponentB(1);
-    let component_c = TestComponentC(2);
 
-    world.insert(&entity, component_a);
-    world.insert(&entity, component_b);
-    world.insert(&entity, component_c);
+    world.insert(&entity_1, component_a);
+    world.insert(&entity_1, component_b);
+    world.insert(&entity_2, component_a);
+    world.insert(&entity_2, component_b);
 
-    let query = world.query::<(&TestComponentA, &mut TestComponentB, &TestComponentC)>();
-    let first_match = query.first();
+    let mut query = world.query::<(&TestComponentA, &mut TestComponentB)>();
 
     assert_eq!(
-      first_match,
-      Some(&(entity, (&component_a, &mut component_b, &component_c)))
+      query.next(),
+      Some((entity_1, (&component_a, &mut component_b)))
+    );
+
+    assert_eq!(
+      query.next(),
+      Some((entity_2, (&component_a, &mut component_b)))
     );
   }
 }

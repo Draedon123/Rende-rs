@@ -21,7 +21,7 @@ pub trait QueryData {
   fn fetch<'a>(
     components: &'a mut FastHashMap<TypeId, Box<dyn TypeErasedComponentList>>,
     entities: &'a [Entity],
-  ) -> Vec<(Entity, Self::Item<'a>)>;
+  ) -> impl Iterator<Item = (Entity, Self::Item<'a>)>;
 }
 
 pub trait ComponentAccess {
@@ -80,17 +80,12 @@ impl<C: ComponentAccess> QueryData for C {
   fn fetch<'a>(
     components: &'a mut FastHashMap<TypeId, Box<dyn TypeErasedComponentList>>,
     entities: &'a [Entity],
-  ) -> Vec<(Entity, Self::Item<'a>)> {
-    let list = match Self::get_lists(components) {
-      Some(list) => list,
-      None => return Vec::new(),
-    };
-
-    let matches = list.get_mut_multiple(entities);
-
-    matches
-      .filter_map(|(entity, component)| Some((entity, C::coerce(component?))))
-      .collect()
+  ) -> impl Iterator<Item = (Entity, Self::Item<'a>)> {
+    Self::get_lists(components).into_iter().flat_map(|list| {
+      list
+        .get_mut_multiple(entities)
+        .filter_map(|(entity, component)| Some((entity, C::coerce(component?))))
+    })
   }
 }
 

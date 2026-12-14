@@ -90,7 +90,6 @@ fn _impl_query_data(num_components: usize) -> proc_macro2::TokenStream {
           )
         )
       })
-      .collect()
   };
 
   let output = quote! {
@@ -143,21 +142,14 @@ fn _impl_query_data(num_components: usize) -> proc_macro2::TokenStream {
       fn fetch<'a>(
         components: &'a mut wgpu::naga::FastHashMap<TypeId, Box<dyn TypeErasedComponentList>>,
         entities: &'a [Entity],
-      ) -> Vec<(Entity, Self::Item<'a>)>{
-        let (
+      ) -> impl Iterator<Item = (Entity, Self::Item<'a>)>{
+        Self::get_lists(components).into_iter().flat_map(|(#(#list_names),*)| {
           #(
-            #list_names
-          ),*
-        ) = match Self::get_lists(components) {
-          Some(list) => list,
-          None => return Vec::new(),
-        };
+            let #matches_names = #list_names.get_mut_multiple(entities);
+          )*
 
-        #(
-          let #matches_names = #list_names.get_mut_multiple(entities);
-        )*
-
-        #zip_output
+          #zip_output
+        })
       }
     }
   };

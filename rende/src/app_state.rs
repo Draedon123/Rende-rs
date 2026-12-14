@@ -303,8 +303,7 @@ impl State {
 
   // TODO: don't return delta time
   pub fn update(&mut self, event_loop: &winit::event_loop::ActiveEventLoop) -> f32 {
-    let mut cameras = self.world.query::<&mut cameras::Camera>();
-    let camera = cameras.first_mut();
+    let camera = self.world.query_single::<&mut cameras::Camera>();
     let now = web_time::Instant::now();
     let dt_s = (now - self.last_frame).as_secs_f32();
 
@@ -451,7 +450,7 @@ impl State {
 
     render_pass.set_pipeline(&self.render_pipeline);
 
-    for (i, (_, mesh_renderer)) in meshes.iter().enumerate() {
+    for (i, (_, mesh_renderer)) in meshes.enumerate() {
       let model_matrix = mesh_renderer.model_matrix().to_cols_array();
       let normal_matrix = mesh_renderer.normal_matrix();
       let normal_matrix_columns = [
