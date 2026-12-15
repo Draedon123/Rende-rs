@@ -1,5 +1,4 @@
 use anyhow::{Context, anyhow};
-use image::GenericImageView;
 
 pub struct Texture {
   pub raw: wgpu::Texture,
