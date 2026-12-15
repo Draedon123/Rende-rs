@@ -6,8 +6,8 @@ struct Matrices {
 @group(0) @binding(0) var<uniform> projection_view: mat4x4f;
 @group(0) @binding(1) var<storage, read> matrices: Matrices;
 
-// @group(1) @binding(0) var texture: texture_2d<f32>;
-// @group(1) @binding(1) var texture_sampler: sampler;
+@group(1) @binding(0) var texture: texture_2d<f32>;
+@group(1) @binding(1) var texture_sampler: sampler;
 
 struct VertexInput {
   @location(0) position: vec3f,
@@ -38,6 +38,7 @@ const LIGHT_DIR: vec3f = normalize(vec3f(0.75, 0.5, -1.0));
 @fragment
 fn fs_main(in: VertexOutput) -> @location(0) vec4f {
   let intensity = max(0.0, dot(in.normal, LIGHT_DIR));
+  let colour = textureSample(texture, texture_sampler, in.uv);
 
-  return vec4f(vec3f(intensity), 1.0);
+  return intensity * colour;
 }

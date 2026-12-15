@@ -73,7 +73,33 @@ impl RenderPipelineManager {
       config.shader.0
     ))?;
 
-    let bind_group_layout = self
+    let bind_group_layout_0 = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
+      label: None,
+      entries: &[
+        wgpu::BindGroupLayoutEntry {
+          binding: 0,
+          visibility: wgpu::ShaderStages::VERTEX,
+          ty: wgpu::BindingType::Buffer {
+            ty: wgpu::BufferBindingType::Uniform,
+            has_dynamic_offset: false,
+            min_binding_size: None,
+          },
+          count: None,
+        },
+        wgpu::BindGroupLayoutEntry {
+          binding: 1,
+          visibility: wgpu::ShaderStages::VERTEX,
+          ty: wgpu::BindingType::Buffer {
+            ty: wgpu::BufferBindingType::Storage { read_only: true },
+            has_dynamic_offset: true,
+            min_binding_size: None,
+          },
+          count: None,
+        },
+      ],
+    });
+
+    let bind_group_layout_1 = self
       .bind_group_layouts
       .get(&config.bind_group_layout)
       .ok_or(anyhow::anyhow!(
@@ -82,9 +108,8 @@ impl RenderPipelineManager {
       ))?;
 
     let pipeline_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
-      // TODO: add label
-      label: None,
-      bind_group_layouts: &[Some(bind_group_layout)],
+      label: Some(config.bind_group_layout.0),
+      bind_group_layouts: &[Some(&bind_group_layout_0), Some(bind_group_layout_1)],
       immediate_size: 0,
     });
 
