@@ -3,27 +3,37 @@ use glam::{Mat3, Mat4};
 use crate::{
   asset_manager::{AssetHandle, MeshHandle},
   ecs::Component,
+  rendering::materials::Material,
   transforms::Transform,
 };
 
-#[derive(Clone, Copy, Debug)]
 pub struct MeshRenderer {
   pub mesh_handle: AssetHandle<MeshHandle>,
+  pub material: Box<dyn Material>,
   pub transform: Transform,
 }
 
 impl MeshRenderer {
-  pub fn new(mesh_handle: AssetHandle<MeshHandle>, transform: Transform) -> Self {
+  pub fn new(
+    mesh_handle: AssetHandle<MeshHandle>,
+    material: Box<dyn Material>,
+    transform: Transform,
+  ) -> Self {
     Self {
       mesh_handle,
+      material,
       transform,
     }
   }
 
-  pub fn new_n(mesh_handle: AssetHandle<MeshHandle>, transforms: Vec<Transform>) -> Vec<Self> {
+  pub fn new_n(
+    mesh_handle: AssetHandle<MeshHandle>,
+    materials: impl Iterator<Item = Box<dyn Material>>,
+    transforms: impl Iterator<Item = Transform>,
+  ) -> Vec<Self> {
     transforms
-      .into_iter()
-      .map(|transform| Self::new(mesh_handle, transform))
+      .zip(materials)
+      .map(|(transform, material)| Self::new(mesh_handle, material, transform))
       .collect()
   }
 

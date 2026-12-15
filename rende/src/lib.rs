@@ -3,6 +3,7 @@ pub mod asset_manager;
 pub mod cameras;
 pub mod ecs;
 pub mod keyboard_manager;
+pub mod render_pipeline_manager;
 pub mod rendering;
 pub mod transforms;
 

@@ -10,8 +10,9 @@ use crate::{
   cameras,
   ecs::World,
   keyboard_manager::KeyboardManager,
+  render_pipeline_manager::RenderPipelineManager,
   rendering::{
-    Shader, TextureBuilder,
+    TextureBuilder,
     meshes::{MeshData, MeshRenderer},
   },
 };
@@ -22,7 +23,7 @@ pub struct State {
   queue: wgpu::Queue,
   config: wgpu::SurfaceConfiguration,
   is_surface_configured: bool,
-  render_pipeline: wgpu::RenderPipeline,
+  render_pipeline_manager: RenderPipelineManager,
   bind_group: wgpu::BindGroup,
   camera_buffer: BufferHandle,
   matrices_buffer: BufferHandle,
@@ -99,6 +100,7 @@ impl State {
 
     let asset_manager = AssetManager::new();
     let mut buffer_allocator = BufferAllocator::new();
+    let render_pipeline_manager = RenderPipelineManager::new();
 
     let world = World::new();
 
@@ -120,8 +122,6 @@ impl State {
       MAX_OBJECTS * matrices_buffer_stride as u64,
       wgpu::BufferUsages::COPY_DST | wgpu::BufferUsages::STORAGE,
     );
-
-    let shader = Shader::new(&device, Some("Shader"), include_str!("shader.wgsl")).compile()?;
 
     let depth_buffer = Self::create_depth_buffer(&device, size.width.max(1), size.height.max(1));
 
@@ -149,77 +149,6 @@ impl State {
           count: None,
         },
       ],
-    });
-
-    let render_pipeline = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
-      label: Some("Render Pipeline"),
-      layout: Some(
-        &device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
-          label: Some("Render Pipeline Layout"),
-          bind_group_layouts: &[Some(&bind_group_layout)],
-          immediate_size: 0,
-        }),
-      ),
-      vertex: wgpu::VertexState {
-        module: &shader,
-        entry_point: Some("vs_main"),
-        compilation_options: wgpu::PipelineCompilationOptions::default(),
-        buffers: &[Some(wgpu::VertexBufferLayout {
-          // TODO: use custom-built VertexBufferLayout struct to populate this
-          attributes: &[
-            wgpu::VertexAttribute {
-              format: wgpu::VertexFormat::Float32x3,
-              offset: 0,
-              shader_location: 0,
-            },
-            wgpu::VertexAttribute {
-              format: wgpu::VertexFormat::Float32x3,
-              offset: size_of::<f32>() as u64 * 3,
-              shader_location: 1,
-            },
-            wgpu::VertexAttribute {
-              format: wgpu::VertexFormat::Float32x2,
-              offset: size_of::<f32>() as u64 * 6,
-              shader_location: 2,
-            },
-          ],
-          array_stride: size_of::<f32>() as u64 * 8,
-          step_mode: wgpu::VertexStepMode::Vertex,
-        })],
-      },
-      fragment: Some(wgpu::FragmentState {
-        module: &shader,
-        entry_point: Some("fs_main"),
-        compilation_options: wgpu::PipelineCompilationOptions::default(),
-        targets: &[Some(wgpu::ColorTargetState {
-          format: config.format,
-          blend: Some(wgpu::BlendState::REPLACE),
-          write_mask: wgpu::ColorWrites::ALL,
-        })],
-      }),
-      primitive: wgpu::PrimitiveState {
-        topology: wgpu::PrimitiveTopology::TriangleList,
-        strip_index_format: None,
-        front_face: wgpu::FrontFace::Ccw,
-        cull_mode: Some(wgpu::Face::Back),
-        unclipped_depth: false,
-        polygon_mode: wgpu::PolygonMode::Fill,
-        conservative: false,
-      },
-      depth_stencil: Some(wgpu::DepthStencilState {
-        format: wgpu::TextureFormat::Depth32Float,
-        depth_write_enabled: Some(true),
-        depth_compare: Some(wgpu::CompareFunction::Less),
-        stencil: wgpu::StencilState::default(),
-        bias: wgpu::DepthBiasState::default(),
-      }),
-      multisample: wgpu::MultisampleState {
-        count: 1,
-        mask: !0,
-        alpha_to_coverage_enabled: false,
-      },
-      multiview_mask: None,
-      cache: None,
     });
 
     let bind_group = device.create_bind_group(&wgpu::BindGroupDescriptor {
@@ -251,7 +180,6 @@ impl State {
       queue,
       config,
       is_surface_configured: false,
-      render_pipeline,
       bind_group,
       camera_buffer,
       matrices_buffer,
@@ -260,6 +188,7 @@ impl State {
       keyboard_manager: KeyboardManager::new(),
       buffer_allocator,
       asset_manager,
+      render_pipeline_manager,
       world,
       last_frame: web_time::Instant::now(),
       window,
@@ -461,9 +390,14 @@ impl State {
       multiview_mask: None,
     });
 
-    render_pass.set_pipeline(&self.render_pipeline);
-
     for (i, (_, mesh_renderer)) in meshes.enumerate() {
+      render_pass.set_pipeline(
+        self
+          .render_pipeline_manager
+          .get_or_create_from_material(mesh_renderer.material.as_ref(), &self.device)
+          .unwrap(),
+      );
+
       let model_matrix = mesh_renderer.model_matrix().to_cols_array();
       let normal_matrix = mesh_renderer.normal_matrix();
       let normal_matrix_columns = [

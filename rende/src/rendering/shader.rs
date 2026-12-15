@@ -1,5 +1,6 @@
 use anyhow::Context;
 
+#[derive(Clone, Copy, Hash, PartialEq, Eq)]
 pub struct Shader<'a> {
   label: Option<&'a str>,
   source: &'a str,

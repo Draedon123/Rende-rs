@@ -6,6 +6,7 @@ use rende_rs::{
   ecs::{self, Component},
   rendering::{
     TextureBuilder,
+    materials::{Material, PbrMaterial},
     meshes::{MeshRenderer, primitives},
   },
   transforms::Transform,
@@ -60,16 +61,27 @@ fn initialise_scene(state: &mut State) {
     .build();
 
   let cube_mesh_handle = state.add_mesh(cube_mesh_data);
+  let pavement_texture = state
+    .add_texture(TextureBuilder::from_image(include_bytes!("assets/pavement.jpg")).unwrap())
+    .unwrap();
 
-  let cube_mesh_renderers = MeshRenderer::new_n(
+  let mut cube_mesh_renderers = MeshRenderer::new_n(
     cube_mesh_handle,
+    std::iter::repeat_with(|| {
+      Box::new(PbrMaterial {
+        diffuse: pavement_texture,
+      }) as Box<dyn Material>
+    })
+    .take(4),
     vec![
       Transform::with_position(Vec3::new(-1.5, 0.0, -1.5)),
       Transform::with_position(Vec3::new(1.5, 0.0, 1.5)),
       Transform::with_position(Vec3::new(-1.5, 0.0, 1.5)),
       Transform::with_position(Vec3::new(1.5, 0.0, -1.5)),
-    ],
-  );
+    ]
+    .into_iter(),
+  )
+  .into_iter();
 
   let cube_1 = state
     .world
@@ -80,14 +92,18 @@ fn initialise_scene(state: &mut State) {
   let cube_3 = state.world.spawn_with(BobbingCube(1.0, 0.0));
   let cube_4 = state.world.spawn_with(BobbingCube(1.5, 0.0));
 
-  state.world.insert(&cube_1, cube_mesh_renderers[0]);
-  state.world.insert(&cube_2, cube_mesh_renderers[1]);
-  state.world.insert(&cube_3, cube_mesh_renderers[2]);
-  state.world.insert(&cube_4, cube_mesh_renderers[3]);
-
-  let _ = state
-    .add_texture(TextureBuilder::from_image(include_bytes!("assets/pavement.jpg")).unwrap())
-    .unwrap();
+  state
+    .world
+    .insert(&cube_1, cube_mesh_renderers.next().unwrap());
+  state
+    .world
+    .insert(&cube_2, cube_mesh_renderers.next().unwrap());
+  state
+    .world
+    .insert(&cube_3, cube_mesh_renderers.next().unwrap());
+  state
+    .world
+    .insert(&cube_4, cube_mesh_renderers.next().unwrap());
 }
 
 fn initialise_camera(world: &mut ecs::World) {

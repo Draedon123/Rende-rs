@@ -3,19 +3,20 @@ use crate::{
   rendering::{Shader, materials::Material},
 };
 
+#[derive(Clone, Copy, Debug)]
 pub struct PbrMaterial {
   pub diffuse: AssetHandle<TextureHandle>,
 }
 
 impl Material for PbrMaterial {
-  fn shader(&self) -> Shader {
+  fn shader(&self) -> Shader<'_> {
     Shader::new(
       Some("PBR Material Shader"),
       include_str!("shaders/pbr_material.wgsl"),
     )
   }
 
-  fn bind_group_layout_descriptor(&self) -> wgpu::BindGroupLayoutDescriptor {
+  fn bind_group_layout_descriptor(&self) -> wgpu::BindGroupLayoutDescriptor<'_> {
     wgpu::BindGroupLayoutDescriptor {
       label: Some("PBR Material Bind Group Layout"),
       entries: &[
