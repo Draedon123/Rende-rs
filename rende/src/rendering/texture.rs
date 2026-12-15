@@ -176,7 +176,11 @@ impl<'a> TextureBuilder<'a> {
       texture_binding_view_dimension: self.texture_binding_view_dimension,
     };
 
-    Ok(Texture::new(device, descriptor))
+    let texture = Texture::new(device, descriptor);
+
+    texture.write(device, &self.data);
+
+    Ok(texture)
   }
 
   pub fn validate(&self) -> anyhow::Result<()> {
@@ -215,9 +219,8 @@ impl<'a> TextureBuilder<'a> {
   pub fn from_image(raw: &[u8]) -> anyhow::Result<Self> {
     let image = image::ImageReader::new(std::io::Cursor::new(raw))
       .with_guessed_format()?
-      .decode()?;
-
-    let pixels: Vec<u8> = image.pixels().flat_map(|(_, _, pixel)| pixel.0).collect();
+      .decode()?
+      .to_rgba8();
 
     Ok(
       TextureBuilder::new()
@@ -225,8 +228,8 @@ impl<'a> TextureBuilder<'a> {
         .height(image.height())
         // TODO: customisable formats
         .format(wgpu::TextureFormat::Rgba8UnormSrgb)
-        .usages(wgpu::TextureUsages::TEXTURE_BINDING)
-        .data(pixels),
+        .usages(wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST)
+        .data(image.into_raw()),
     )
   }
 }

@@ -1,12 +1,13 @@
 use crate::{
-  asset_manager::{AssetHandle, TextureHandle},
+  asset_manager::{AssetHandle, AssetManager, SamplerHandle, TextureHandle},
   render_pipeline_manager::{BindGroupLayoutId, ShaderId},
   rendering::{Shader, materials::Material},
 };
 
 #[derive(Clone, Copy, Debug)]
 pub struct PbrMaterial {
-  pub diffuse: AssetHandle<TextureHandle>,
+  pub diffuse_texture: AssetHandle<TextureHandle>,
+  pub diffuse_sampler: AssetHandle<SamplerHandle>,
 }
 
 impl Material for PbrMaterial {
@@ -19,6 +20,30 @@ impl Material for PbrMaterial {
 
   fn shader_id(&self) -> ShaderId {
     ShaderId("Rende_PBR_Material")
+  }
+
+  fn bind_group(&self, device: &wgpu::Device, asset_manager: &AssetManager) -> wgpu::BindGroup {
+    let texture = asset_manager.get_texture(&self.diffuse_texture).unwrap();
+    let sampler = asset_manager.get_sampler(&self.diffuse_sampler).unwrap();
+
+    let texture_view = texture
+      .raw
+      .create_view(&wgpu::TextureViewDescriptor::default());
+
+    device.create_bind_group(&wgpu::BindGroupDescriptor {
+      label: Some("PBR Material Bind Group"),
+      layout: &device.create_bind_group_layout(&self.bind_group_layout_descriptor()),
+      entries: &[
+        wgpu::BindGroupEntry {
+          binding: 0,
+          resource: wgpu::BindingResource::TextureView(&texture_view),
+        },
+        wgpu::BindGroupEntry {
+          binding: 1,
+          resource: wgpu::BindingResource::Sampler(sampler),
+        },
+      ],
+    })
   }
 
   fn bind_group_layout_descriptor(&self) -> wgpu::BindGroupLayoutDescriptor<'_> {

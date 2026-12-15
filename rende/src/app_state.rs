@@ -5,7 +5,7 @@ use winit::{keyboard::KeyCode, window::Window};
 
 use crate::{
   BufferAllocator,
-  asset_manager::{AssetHandle, AssetManager, MeshHandle, TextureHandle},
+  asset_manager::{AssetHandle, AssetManager, MeshHandle, SamplerHandle, TextureHandle},
   buffer_allocator::BufferHandle,
   cameras,
   ecs::World,
@@ -14,6 +14,7 @@ use crate::{
   rendering::{
     TextureBuilder,
     meshes::{MeshData, MeshRenderer},
+    sampler::TextureSamplerBuilder,
   },
 };
 
@@ -226,6 +227,13 @@ impl State {
     Ok(self.asset_manager.add_texture(texture.build(&self.device)?))
   }
 
+  pub fn add_sampler(
+    &mut self,
+    sampler: TextureSamplerBuilder,
+  ) -> anyhow::Result<AssetHandle<SamplerHandle>> {
+    Ok(self.asset_manager.add_sampler(sampler.build(&self.device)?))
+  }
+
   pub fn resize(&mut self, width: u32, height: u32) {
     if width == 0 || height == 0 {
       return;
@@ -420,6 +428,15 @@ impl State {
         0,
         Some(&self.bind_group),
         &[self.matrices_buffer_stride * i as u32],
+      );
+
+      render_pass.set_bind_group(
+        1,
+        // TODO: don't create new bind group every frame
+        &mesh_renderer
+          .material
+          .bind_group(&self.device, &self.asset_manager),
+        &[],
       );
 
       let mesh = self
