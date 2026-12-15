@@ -2,19 +2,20 @@ use std::collections::{HashMap, hash_map::Entry};
 
 use crate::rendering::materials::Material;
 
-#[derive(Default)]
 pub struct RenderPipelineManager {
   pipelines: HashMap<RenderPipelineConfig, wgpu::RenderPipeline>,
   shaders: HashMap<ShaderId, wgpu::ShaderModule>,
   bind_group_layouts: HashMap<BindGroupLayoutId, wgpu::BindGroupLayout>,
+  texture_format: wgpu::TextureFormat,
 }
 
 impl RenderPipelineManager {
-  pub fn new() -> Self {
+  pub fn new(texture_format: wgpu::TextureFormat) -> Self {
     Self {
       pipelines: HashMap::new(),
       shaders: HashMap::new(),
       bind_group_layouts: HashMap::new(),
+      texture_format,
     }
   }
 
@@ -124,8 +125,7 @@ impl RenderPipelineManager {
           entry_point: Some("fs_main"),
           compilation_options: wgpu::PipelineCompilationOptions::default(),
           targets: &[Some(wgpu::ColorTargetState {
-            // TODO: custom format
-            format: wgpu::TextureFormat::Bgra8UnormSrgb,
+            format: self.texture_format,
             blend: Some(wgpu::BlendState::REPLACE),
             write_mask: wgpu::ColorWrites::ALL,
           })],

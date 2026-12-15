@@ -100,7 +100,7 @@ impl State {
 
     let asset_manager = AssetManager::new();
     let mut buffer_allocator = BufferAllocator::new();
-    let render_pipeline_manager = RenderPipelineManager::new();
+    let render_pipeline_manager = RenderPipelineManager::new(surface_format);
 
     let world = World::new();
 
