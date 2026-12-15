@@ -5,26 +5,26 @@ use crate::rendering::materials::Material;
 #[derive(Default)]
 pub struct RenderPipelineManager {
   pipelines: HashMap<RenderPipelineConfig, wgpu::RenderPipeline>,
+  shaders: HashMap<ShaderId, wgpu::ShaderModule>,
+  bind_group_layouts: HashMap<BindGroupLayoutId, wgpu::BindGroupLayout>,
 }
 
 impl RenderPipelineManager {
   pub fn new() -> Self {
     Self {
-      pipelines: HashMap::default(),
+      pipelines: HashMap::new(),
+      shaders: HashMap::new(),
+      bind_group_layouts: HashMap::new(),
     }
   }
 
-  pub fn pipeline_config(
-    material: &dyn Material,
-    device: &wgpu::Device,
-  ) -> anyhow::Result<RenderPipelineConfig> {
-    let shader = material.shader().compile(device)?;
-    let bind_group_layout_descriptor = material.bind_group_layout_descriptor();
-    let bind_group_layout = device.create_bind_group_layout(&bind_group_layout_descriptor);
+  pub fn pipeline_config(material: &dyn Material) -> anyhow::Result<RenderPipelineConfig> {
+    let shader_id = material.shader_id();
+    let bind_group_id = material.bind_group_id();
 
     Ok(RenderPipelineConfig {
-      shader,
-      bind_group_layout,
+      shader: shader_id,
+      bind_group_layout: bind_group_id,
     })
   }
 
@@ -33,7 +33,17 @@ impl RenderPipelineManager {
     material: &dyn Material,
     device: &wgpu::Device,
   ) -> anyhow::Result<&wgpu::RenderPipeline> {
-    let config = Self::pipeline_config(material, device)?;
+    let config = Self::pipeline_config(material)?;
+
+    let shader_entry = self.shaders.entry(config.shader);
+    if let Entry::Vacant(entry) = shader_entry {
+      entry.insert(material.shader().compile(device)?);
+    }
+
+    self
+      .bind_group_layouts
+      .entry(config.bind_group_layout)
+      .or_insert_with(|| device.create_bind_group_layout(&material.bind_group_layout_descriptor()));
 
     self.get_or_create_from_config(config, device)
   }
@@ -43,24 +53,37 @@ impl RenderPipelineManager {
     config: RenderPipelineConfig,
     device: &wgpu::Device,
   ) -> anyhow::Result<&wgpu::RenderPipeline> {
-    let entry = self.pipelines.entry(config.clone());
-    if let Entry::Vacant(entry) = entry {
-      let pipeline = Self::create(device, &config)?;
+    if !self.pipelines.contains_key(&config) {
+      let pipeline = self.create(device, &config)?;
 
-      entry.insert(pipeline);
+      self.pipelines.insert(config, pipeline);
     }
 
     Ok(self.pipelines.get(&config).unwrap())
   }
 
   fn create(
+    &self,
     device: &wgpu::Device,
     config: &RenderPipelineConfig,
   ) -> anyhow::Result<wgpu::RenderPipeline> {
+    let shader = self.shaders.get(&config.shader).ok_or(anyhow::anyhow!(
+      "Shader with ID \"{}\" not found",
+      config.shader.0
+    ))?;
+
+    let bind_group_layout = self
+      .bind_group_layouts
+      .get(&config.bind_group_layout)
+      .ok_or(anyhow::anyhow!(
+        "Bind group layout with ID \"{}\" not found",
+        config.bind_group_layout.0
+      ))?;
+
     let pipeline_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
       // TODO: add label
       label: None,
-      bind_group_layouts: &[Some(&config.bind_group_layout)],
+      bind_group_layouts: &[Some(bind_group_layout)],
       immediate_size: 0,
     });
 
@@ -70,7 +93,7 @@ impl RenderPipelineManager {
         label: None,
         layout: Some(&pipeline_layout),
         vertex: wgpu::VertexState {
-          module: &config.shader,
+          module: shader,
           entry_point: Some("vs_main"),
           compilation_options: wgpu::PipelineCompilationOptions::default(),
           buffers: &[Some(wgpu::VertexBufferLayout {
@@ -97,12 +120,12 @@ impl RenderPipelineManager {
           })],
         },
         fragment: Some(wgpu::FragmentState {
-          module: &config.shader,
+          module: shader,
           entry_point: Some("fs_main"),
           compilation_options: wgpu::PipelineCompilationOptions::default(),
           targets: &[Some(wgpu::ColorTargetState {
             // TODO: custom format
-            format: wgpu::TextureFormat::Rgba8UnormSrgb,
+            format: wgpu::TextureFormat::Bgra8UnormSrgb,
             blend: Some(wgpu::BlendState::REPLACE),
             write_mask: wgpu::ColorWrites::ALL,
           })],
@@ -135,8 +158,13 @@ impl RenderPipelineManager {
   }
 }
 
-#[derive(Clone, Hash, PartialEq, Eq)]
+#[derive(Clone, Copy, Hash, PartialEq, Eq)]
 pub struct RenderPipelineConfig {
-  shader: wgpu::ShaderModule,
-  bind_group_layout: wgpu::BindGroupLayout,
+  shader: ShaderId,
+  bind_group_layout: BindGroupLayoutId,
 }
+
+#[derive(Clone, Copy, Debug, Hash, PartialEq, Eq)]
+pub struct ShaderId(pub &'static str);
+#[derive(Clone, Copy, Debug, Hash, PartialEq, Eq)]
+pub struct BindGroupLayoutId(pub &'static str);

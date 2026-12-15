@@ -1,5 +1,6 @@
 use crate::{
   asset_manager::{AssetHandle, TextureHandle},
+  render_pipeline_manager::{BindGroupLayoutId, ShaderId},
   rendering::{Shader, materials::Material},
 };
 
@@ -14,6 +15,10 @@ impl Material for PbrMaterial {
       Some("PBR Material Shader"),
       include_str!("shaders/pbr_material.wgsl"),
     )
+  }
+
+  fn shader_id(&self) -> ShaderId {
+    ShaderId("Rende_PBR_Material")
   }
 
   fn bind_group_layout_descriptor(&self) -> wgpu::BindGroupLayoutDescriptor<'_> {
@@ -42,5 +47,9 @@ impl Material for PbrMaterial {
         },
       ],
     }
+  }
+
+  fn bind_group_id(&self) -> BindGroupLayoutId {
+    BindGroupLayoutId("Rende_PBR_Material")
   }
 }
