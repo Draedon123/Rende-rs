@@ -1,20 +1,21 @@
-use std::collections::{HashMap, hash_map::Entry};
+use hashbrown::hash_map::Entry;
+use naga::FastHashMap;
 
 use crate::{asset_manager::AssetManager, rendering::materials::Material};
 
 pub struct RenderPipelineManager {
-  pipelines: HashMap<RenderPipelineConfig, wgpu::RenderPipeline>,
-  shaders: HashMap<ShaderId, wgpu::ShaderModule>,
-  bind_groups: HashMap<BindGroupLayoutId, (wgpu::BindGroupLayout, wgpu::BindGroup)>,
+  pipelines: FastHashMap<RenderPipelineConfig, wgpu::RenderPipeline>,
+  shaders: FastHashMap<ShaderId, wgpu::ShaderModule>,
+  bind_groups: FastHashMap<BindGroupLayoutId, (wgpu::BindGroupLayout, wgpu::BindGroup)>,
   texture_format: wgpu::TextureFormat,
 }
 
 impl RenderPipelineManager {
   pub fn new(texture_format: wgpu::TextureFormat) -> Self {
     Self {
-      pipelines: HashMap::new(),
-      shaders: HashMap::new(),
-      bind_groups: HashMap::new(),
+      pipelines: FastHashMap::default(),
+      shaders: FastHashMap::default(),
+      bind_groups: FastHashMap::default(),
       texture_format,
     }
   }
