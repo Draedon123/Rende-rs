@@ -1,4 +1,4 @@
-use std::marker::PhantomData;
+use std::{hash::Hash, marker::PhantomData};
 
 use crate::{
   BufferAllocator,
@@ -8,27 +8,18 @@ use crate::{
   },
 };
 
-#[derive(Default)]
 pub struct AssetManager {
-  // TODO: clean up
-  meshes: naga::FastHashMap<AssetHandle<MeshHandle>, GpuMesh>,
-  textures: naga::FastHashMap<AssetHandle<TextureHandle>, Texture>,
-  samplers: naga::FastHashMap<AssetHandle<SamplerHandle>, wgpu::Sampler>,
-
-  next_mesh_id: usize,
-  next_texture_id: usize,
-  next_sampler_id: usize,
+  meshes: AssetManagerSingle<MeshHandle, GpuMesh>,
+  textures: AssetManagerSingle<TextureHandle, Texture>,
+  samplers: AssetManagerSingle<SamplerHandle, wgpu::Sampler>,
 }
 
 impl AssetManager {
   pub fn new() -> Self {
     Self {
-      meshes: naga::FastHashMap::default(),
-      textures: naga::FastHashMap::default(),
-      samplers: naga::FastHashMap::default(),
-      next_mesh_id: 0,
-      next_texture_id: 0,
-      next_sampler_id: 0,
+      meshes: AssetManagerSingle::new(),
+      textures: AssetManagerSingle::new(),
+      samplers: AssetManagerSingle::new(),
     }
   }
 
@@ -38,35 +29,16 @@ impl AssetManager {
     device: &wgpu::Device,
     buffer_allocator: &mut BufferAllocator,
   ) -> AssetHandle<MeshHandle> {
-    let mesh_id = self.next_mesh_id;
-    self.next_mesh_id += 1;
-
     let gpu_mesh = GpuMesh::new(mesh, device, buffer_allocator);
-
-    let handle = AssetHandle::<MeshHandle>::new(mesh_id);
-    self.meshes.insert(handle, gpu_mesh);
-
-    handle
+    self.meshes.add(gpu_mesh)
   }
 
   pub fn add_texture(&mut self, texture: Texture) -> AssetHandle<TextureHandle> {
-    let texture_id = self.next_texture_id;
-    self.next_texture_id += 1;
-
-    let handle = AssetHandle::<TextureHandle>::new(texture_id);
-    self.textures.insert(handle, texture);
-
-    handle
+    self.textures.add(texture)
   }
 
   pub fn add_sampler(&mut self, sampler: wgpu::Sampler) -> AssetHandle<SamplerHandle> {
-    let sampler_id = self.next_sampler_id;
-    self.next_sampler_id += 1;
-
-    let handle = AssetHandle::<SamplerHandle>::new(sampler_id);
-    self.samplers.insert(handle, sampler);
-
-    handle
+    self.samplers.add(sampler)
   }
 
   pub fn get_mesh(&self, handle: &AssetHandle<MeshHandle>) -> Option<&GpuMesh> {
@@ -91,6 +63,46 @@ impl AssetManager {
 
   pub fn destroy_sampler(&mut self, handle: &AssetHandle<SamplerHandle>) {
     self.samplers.remove(handle);
+  }
+}
+
+impl Default for AssetManager {
+  fn default() -> Self {
+    Self::new()
+  }
+}
+
+#[derive(Default)]
+struct AssetManagerSingle<K, V> {
+  items: naga::FastHashMap<AssetHandle<K>, V>,
+  next_id: usize,
+}
+
+impl<K: Hash + Eq + Copy, V> AssetManagerSingle<K, V> {
+  pub fn new() -> Self {
+    Self {
+      items: naga::FastHashMap::default(),
+      next_id: 0,
+    }
+  }
+
+  pub fn add(&mut self, item: V) -> AssetHandle<K> {
+    let id = self.next_id;
+    self.next_id += 1;
+
+    let handle = AssetHandle::<K>::new(id);
+
+    self.items.insert(handle, item);
+
+    handle
+  }
+
+  pub fn get(&self, handle: &AssetHandle<K>) -> Option<&V> {
+    self.items.get(handle)
+  }
+
+  pub fn remove(&mut self, handle: &AssetHandle<K>) {
+    self.items.remove(handle);
   }
 }
 
