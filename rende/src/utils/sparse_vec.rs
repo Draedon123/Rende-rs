@@ -1,4 +1,7 @@
-use std::num::NonZeroUsize;
+use std::{
+  num::NonZeroUsize,
+  slice::{Iter, IterMut},
+};
 
 #[derive(Default)]
 pub struct SparseVec<T> {
@@ -38,7 +41,7 @@ impl<T> SparseVec<T> {
   }
 
   pub fn remove(&mut self, index: usize) -> Option<T> {
-    let removed_item_index = std::mem::take(self.indices.get_mut(index)?)?.get() - 1;
+    let removed_item_index = core::mem::take(self.indices.get_mut(index)?)?.get() - 1;
     let index_of_last = *self.reverse_index_map.last()?;
 
     // will never be `None` since `usize + 1` is always non-zero
@@ -58,6 +61,14 @@ impl<T> SparseVec<T> {
     let vec_index = self.indices.get(index)?.as_ref()?.get() - 1;
 
     self.vec.get_mut(vec_index)
+  }
+
+  pub fn with_indices(&self) -> std::iter::Zip<Iter<'_, T>, Iter<'_, usize>> {
+    self.vec.iter().zip(self.reverse_index_map.iter())
+  }
+
+  pub fn with_indices_mut(&mut self) -> std::iter::Zip<IterMut<'_, T>, IterMut<'_, usize>> {
+    self.vec.iter_mut().zip(self.reverse_index_map.iter_mut())
   }
 
   pub fn as_slice(&self) -> &[T] {

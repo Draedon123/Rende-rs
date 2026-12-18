@@ -1,15 +1,17 @@
 use std::any::TypeId;
 
-use crate::ecs::{
-  Component, Entity,
-  component_list::{ComponentList, TypeErasedComponentList},
-  query::QueryData,
+use crate::{
+  ecs::{
+    Component, Entity,
+    component_list::{ComponentList, TypeErasedComponentList},
+    query::QueryData,
+  },
+  utils::SparseVec,
 };
 
-#[derive(Default)]
 pub struct World {
   next_entity_id: usize,
-  pub(crate) entities: Vec<Entity>,
+  pub(crate) entities: SparseVec<Entity>,
   pub(crate) components: naga::FastHashMap<TypeId, Box<dyn TypeErasedComponentList>>,
 }
 
@@ -17,16 +19,17 @@ impl World {
   pub fn new() -> Self {
     Self {
       next_entity_id: 0,
-      entities: Vec::new(),
+      entities: SparseVec::new(),
       components: naga::FastHashMap::default(),
     }
   }
 
   pub fn spawn(&mut self) -> Entity {
     let entity_id = self.next_entity_id;
-    let entity = Entity::new(entity_id, self.next_entity_id);
+    let entity_index = entity_id;
+    let entity = Entity::new(entity_id);
 
-    self.entities.push(entity);
+    self.entities.insert(entity_index, entity);
 
     self.next_entity_id += 1;
     entity
@@ -48,11 +51,8 @@ impl World {
       component_list.remove(&entity);
     }
 
-    if let Some(e) = self.entities.last_mut() {
-      e.index = entity.index;
-    }
-
-    self.entities.swap_remove(entity.index);
+    let index = entity.id;
+    self.entities.remove(index);
   }
 
   pub fn insert<C: Component>(&mut self, entity: &Entity, component: C) {
@@ -97,7 +97,7 @@ impl World {
   ) -> impl Iterator<Item = (Entity, Query::Item<'a>)> {
     let components = &mut self.components;
 
-    Query::fetch(components, &self.entities)
+    Query::fetch(components, self.entities.as_slice())
   }
 
   pub fn query_single<'a, Query: QueryData + 'a>(
@@ -105,7 +105,13 @@ impl World {
   ) -> Option<(Entity, Query::Item<'a>)> {
     let components = &mut self.components;
 
-    Query::fetch(components, &self.entities).next()
+    Query::fetch(components, self.entities.as_slice()).next()
+  }
+}
+
+impl Default for World {
+  fn default() -> Self {
+    Self::new()
   }
 }
 

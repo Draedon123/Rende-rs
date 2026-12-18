@@ -28,8 +28,6 @@ pub trait ComponentAccess {
   type Component: Component;
   type Ref<'a>: std::ops::Deref<Target = Self::Component>;
 
-  // const MUTABLE: bool;
-
   fn fetch<'a>(world: &'a mut World, entity: &Entity) -> Option<Self::Ref<'a>>;
   fn coerce<'a>(component: &'a mut Self::Component) -> Self::Ref<'a>;
 }
@@ -37,8 +35,6 @@ pub trait ComponentAccess {
 impl<C: Component> ComponentAccess for &C {
   type Component = C;
   type Ref<'a> = &'a C;
-
-  // const MUTABLE: bool = false;
 
   fn fetch<'a>(world: &'a mut World, entity: &Entity) -> Option<Self::Ref<'a>> {
     world.get(entity)
@@ -52,8 +48,6 @@ impl<C: Component> ComponentAccess for &C {
 impl<C: Component> ComponentAccess for &mut C {
   type Component = C;
   type Ref<'a> = &'a mut C;
-
-  // const MUTABLE: bool = true;
 
   fn fetch<'a>(world: &'a mut World, entity: &Entity) -> Option<Self::Ref<'a>> {
     world.get_mut(entity)
@@ -84,7 +78,7 @@ impl<C: ComponentAccess> QueryData for C {
     Self::get_lists(components).into_iter().flat_map(|list| {
       list
         .get_mut_multiple(entities)
-        .filter_map(|(entity, component)| Some((entity, C::coerce(component?))))
+        .map(|(entity, component)| (entity, C::coerce(component)))
     })
   }
 }

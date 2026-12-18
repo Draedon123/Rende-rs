@@ -76,7 +76,7 @@ fn _impl_query_data(num_components: usize) -> proc_macro2::TokenStream {
   let coercions = type_names
     .iter()
     .zip(type_var_names.iter())
-    .map(|(ty, name)| quote! { #ty::coerce(#name?) });
+    .map(|(ty, name)| quote! { #ty::coerce(#name) });
 
   let zip_output = quote! {
     #zip_chain

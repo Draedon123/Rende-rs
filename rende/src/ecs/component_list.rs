@@ -1,6 +1,9 @@
 use std::any::Any;
 
-use crate::ecs::{Component, Entity};
+use crate::{
+  ecs::{Component, Entity},
+  utils::SparseVec,
+};
 
 pub trait TypeErasedComponentList {
   fn remove(&mut self, entity: &Entity);
@@ -11,16 +14,14 @@ pub trait TypeErasedComponentList {
 
 #[derive(Default)]
 pub struct ComponentList<C: Component> {
-  // TODO: compact
-  components: Vec<Option<C>>,
+  components: SparseVec<C>,
 }
 
 impl<C: Component> TypeErasedComponentList for ComponentList<C> {
   fn remove(&mut self, entity: &Entity) {
-    // TODO: validation
     let index = entity.id;
 
-    self.components[index] = None;
+    self.components.remove(index);
   }
 
   fn as_any(&self) -> &dyn Any {
@@ -35,36 +36,26 @@ impl<C: Component> TypeErasedComponentList for ComponentList<C> {
 impl<C: Component> ComponentList<C> {
   pub fn new() -> Self {
     Self {
-      components: Vec::new(),
+      components: SparseVec::new(),
     }
   }
 
   pub fn add(&mut self, entity: &Entity, component: C) {
     let index = entity.id;
 
-    if self.components.len() <= index {
-      self.components.resize_with(index + 1, || None);
-    };
-
-    self.components[index] = Some(component);
+    self.components.insert(index, component);
   }
 
   pub fn get(&self, entity: &Entity) -> Option<&C> {
     let index = entity.id;
 
-    match self.components.get(index) {
-      Some(Some(component)) => Some(component),
-      _ => None,
-    }
+    self.components.get(index)
   }
 
   pub fn get_mut(&mut self, entity: &Entity) -> Option<&mut C> {
     let index = entity.id;
 
-    match self.components.get_mut(index) {
-      Some(Some(component)) => Some(component),
-      _ => None,
-    }
+    self.components.get_mut(index)
   }
 
   pub fn get_mut_multiple<'a>(&'a mut self, entities: &'a [Entity]) -> MultipleMutIter<'a, C> {
@@ -73,78 +64,38 @@ impl<C: Component> ComponentList<C> {
 }
 
 pub struct MultipleMutIter<'a, C: Component> {
-  entities: std::slice::Iter<'a, Entity>,
-  slices: Vec<(usize, &'a mut [Option<C>])>,
-  searched_indices: naga::FastHashSet<usize>,
-  num_components: usize,
+  entities: naga::FastHashSet<Entity>,
+  components: std::iter::Zip<std::slice::IterMut<'a, C>, std::slice::IterMut<'a, usize>>,
 }
 
 impl<'a, C: Component> MultipleMutIter<'a, C> {
   pub fn new(component_list: &'a mut ComponentList<C>, entities: &'a [Entity]) -> Self {
-    let mut slices: Vec<(usize, &mut [Option<C>])> = Vec::new();
-    let entities = entities.iter();
-    let num_components = component_list.components.len();
+    let mut entities_set = naga::FastHashSet::default();
 
-    slices.push((0, &mut component_list.components[..]));
+    entities.iter().for_each(|entity| {
+      entities_set.insert(*entity);
+    });
 
     Self {
-      slices,
-      entities,
-      searched_indices: naga::FastHashSet::default(),
-      num_components,
+      entities: entities_set,
+      components: component_list.components.with_indices_mut(),
     }
   }
 }
 
 impl<'a, C: Component> Iterator for MultipleMutIter<'a, C> {
-  type Item = (Entity, Option<&'a mut C>);
+  type Item = (Entity, &'a mut C);
 
   fn next(&mut self) -> Option<Self::Item> {
-    let entity = self.entities.next()?;
-    let index = entity.id;
+    let (component, entity_index) = self.components.next()?;
+    let entity_id = *entity_index;
+    let entity = Entity::new(entity_id);
 
-    if self.searched_indices.contains(&index) {
-      return None;
+    if self.entities.contains(&entity) {
+      Some((entity, component))
+    } else {
+      None
     }
-
-    self.searched_indices.insert(index);
-
-    if index >= self.num_components {
-      return Some((*entity, None));
-    }
-
-    let slice_index = self
-      .slices
-      .binary_search_by(|(slice_index, _)| slice_index.cmp(&index));
-    let slice_index = match slice_index {
-      Ok(index) => index,
-      Err(index) => {
-        if index > 0 {
-          index - 1
-        } else {
-          0
-        }
-      }
-    };
-
-    let (slice_start_index, slice) = core::mem::take(self.slices.get_mut(slice_index).unwrap());
-    let relative_index = index - slice_start_index;
-
-    let (left, right) = slice.split_at_mut_checked(relative_index).unwrap();
-    let right_split = right.split_first_mut();
-
-    if right_split.is_none() {
-      return Some((*entity, None));
-    }
-
-    let (component, right) = right_split.unwrap();
-
-    self.slices[slice_index] = (slice_start_index, left);
-    self.slices.insert(slice_index + 1, (index + 1, right));
-
-    let component: Option<&mut C> = component.into();
-
-    Some((*entity, component))
   }
 }
 
@@ -178,11 +129,8 @@ mod tests {
     let entities = [entity_a, entity_b, entity_c, entity_d, entity_e];
     let mut components = component_list.get_mut_multiple(&entities);
 
-    assert_eq!(components.next(), Some((entity_a, None)));
-    assert_eq!(components.next(), Some((entity_b, Some(&mut component_b))));
-    assert_eq!(components.next(), Some((entity_c, Some(&mut component_c))));
-    assert_eq!(components.next(), Some((entity_d, None)));
-    assert_eq!(components.next(), Some((entity_e, None)));
+    assert_eq!(components.next(), Some((entity_b, &mut component_b)));
+    assert_eq!(components.next(), Some((entity_c, &mut component_c)));
     assert_eq!(components.next(), None);
   }
 }
