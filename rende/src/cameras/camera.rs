@@ -23,7 +23,7 @@ impl Camera {
   }
 
   pub fn view_matrix(&self) -> Mat4 {
-    self.transform.model_matrix_unscaled().inverse()
+    Mat4::from_rotation_translation(self.transform.rotation(), self.transform.position()).inverse()
   }
 
   pub fn projection_view_matrix(&self) -> Mat4 {

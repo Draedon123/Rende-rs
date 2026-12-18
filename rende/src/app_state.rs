@@ -275,13 +275,13 @@ impl State {
       }
 
       let speed: f32 = 5.0 * dt_s;
-      let forward = camera.transform.rotation.mul_vec3(Vec3::Z).normalize();
+      let forward = camera.transform.forward();
       if self.keyboard_manager.pressed(&KeyCode::KeyW)
         || self.keyboard_manager.pressed(&KeyCode::ArrowUp)
       {
         let delta = speed * forward;
 
-        camera.transform.position += delta;
+        camera.transform.translate(delta);
       }
 
       if self.keyboard_manager.pressed(&KeyCode::KeyS)
@@ -289,7 +289,7 @@ impl State {
       {
         let delta = -speed * forward;
 
-        camera.transform.position += delta;
+        camera.transform.translate(delta);
       }
 
       if self.keyboard_manager.pressed(&KeyCode::KeyD)
@@ -297,7 +297,7 @@ impl State {
       {
         let delta = -speed * forward.cross(Vec3::Y).normalize();
 
-        camera.transform.position += delta;
+        camera.transform.translate(delta);
       }
 
       if self.keyboard_manager.pressed(&KeyCode::KeyA)
@@ -305,19 +305,19 @@ impl State {
       {
         let delta = speed * forward.cross(Vec3::Y).normalize();
 
-        camera.transform.position += delta;
+        camera.transform.translate(delta);
       }
 
       if self.keyboard_manager.pressed(&KeyCode::Space) {
         let delta = speed * Vec3::Y;
 
-        camera.transform.position += delta;
+        camera.transform.translate(delta);
       }
 
       if self.keyboard_manager.pressed(&KeyCode::ShiftLeft) {
         let delta = -speed * Vec3::Y;
 
-        camera.transform.position += delta;
+        camera.transform.translate(delta);
       }
 
       camera.look_at(Vec3::ZERO);

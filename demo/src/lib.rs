@@ -77,10 +77,10 @@ fn initialise_scene(state: &mut State) {
     })
     .take(4),
     vec![
-      Transform::with_position(Vec3::new(-1.5, 0.0, -1.5)),
-      Transform::with_position(Vec3::new(1.5, 0.0, 1.5)),
-      Transform::with_position(Vec3::new(-1.5, 0.0, 1.5)),
-      Transform::with_position(Vec3::new(1.5, 0.0, -1.5)),
+      Transform::new_with_position(Vec3::new(-1.5, 0.0, -1.5)),
+      Transform::new_with_position(Vec3::new(1.5, 0.0, 1.5)),
+      Transform::new_with_position(Vec3::new(-1.5, 0.0, 1.5)),
+      Transform::new_with_position(Vec3::new(1.5, 0.0, -1.5)),
     ]
     .into_iter(),
   )
@@ -111,7 +111,7 @@ fn initialise_scene(state: &mut State) {
 
 fn initialise_camera(world: &mut ecs::World) {
   world.spawn_with(Camera::new(
-    Transform::with_position(Vec3::new(0.0, 0.0, -5.0)),
+    Transform::new_with_position(Vec3::new(0.0, 0.0, -5.0)),
     Projection::Perspective {
       vertical_fov_deg: 60.0,
       // will be automatically set by the engine
@@ -138,7 +138,7 @@ fn update_bobbing_cubes(state: &mut State, dt_s: f32) {
     let bob_speed = bob.0;
     let bob_time = bob.1;
 
-    mesh.transform.position.y = (bob_time * bob_speed).sin();
+    mesh.transform.set_y((bob_time * bob_speed).sin());
 
     bob.1 += dt_s;
   }
