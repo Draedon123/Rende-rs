@@ -4,7 +4,7 @@ struct Matrices {
 };
 
 @group(0) @binding(0) var<uniform> projection_view: mat4x4f;
-@group(0) @binding(1) var<storage, read> matrices: Matrices;
+@group(0) @binding(1) var<uniform> matrices: Matrices;
 
 @group(1) @binding(0) var texture: texture_2d<f32>;
 @group(1) @binding(1) var texture_sampler: sampler;

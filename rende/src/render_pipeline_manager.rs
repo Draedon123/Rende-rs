@@ -90,7 +90,7 @@ impl RenderPipelineManager {
           binding: 1,
           visibility: wgpu::ShaderStages::VERTEX,
           ty: wgpu::BindingType::Buffer {
-            ty: wgpu::BufferBindingType::Storage { read_only: true },
+            ty: wgpu::BufferBindingType::Uniform,
             has_dynamic_offset: true,
             min_binding_size: None,
           },

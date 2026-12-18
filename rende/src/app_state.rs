@@ -46,7 +46,11 @@ impl State {
     let size = window.inner_size();
 
     let instance = wgpu::Instance::new(wgpu::InstanceDescriptor {
-      backends: wgpu::Backends::PRIMARY,
+      backends: if cfg!(target_arch = "wasm32") {
+        wgpu::Backends::GL
+      } else {
+        wgpu::Backends::PRIMARY
+      },
       flags: Default::default(),
       memory_budget_thresholds: Default::default(),
       backend_options: Default::default(),
@@ -113,15 +117,15 @@ impl State {
 
     let matrices_buffer_stride = device
       .limits()
-      .min_storage_buffer_offset_alignment
-      .max((16 + 12) * 4);
+      .min_uniform_buffer_offset_alignment
+      .max((16 + 12) * 4) as u64;
 
-    // TODO: dynamically expanding buffers
-    const MAX_OBJECTS: u64 = 4;
+    // TODO: dynamically expanding buffers/swapping between multiple buffers
+    let max_objects: u64 = device.limits().max_uniform_buffer_binding_size / matrices_buffer_stride;
     let matrices_buffer = buffer_allocator.create_empty(
       &device,
-      MAX_OBJECTS * matrices_buffer_stride as u64,
-      wgpu::BufferUsages::COPY_DST | wgpu::BufferUsages::STORAGE,
+      max_objects * matrices_buffer_stride,
+      wgpu::BufferUsages::COPY_DST | wgpu::BufferUsages::UNIFORM,
     );
 
     let depth_buffer = Self::create_depth_buffer(&device, size.width.max(1), size.height.max(1));
@@ -143,7 +147,7 @@ impl State {
           binding: 1,
           visibility: wgpu::ShaderStages::VERTEX,
           ty: wgpu::BindingType::Buffer {
-            ty: wgpu::BufferBindingType::Storage { read_only: true },
+            ty: wgpu::BufferBindingType::Uniform,
             has_dynamic_offset: true,
             min_binding_size: None,
           },
@@ -184,7 +188,7 @@ impl State {
       bind_group,
       camera_buffer,
       matrices_buffer,
-      matrices_buffer_stride,
+      matrices_buffer_stride: matrices_buffer_stride as u32,
       depth_buffer,
       keyboard_manager: KeyboardManager::new(),
       buffer_allocator,
@@ -234,12 +238,29 @@ impl State {
     Ok(self.asset_manager.add_sampler(sampler.build(&self.device)?))
   }
 
-  pub fn resize(&mut self, width: u32, height: u32) {
+  pub fn resize(&mut self, mut width: u32, mut height: u32) {
     if width == 0 || height == 0 {
       return;
     }
 
     let max_texture_dimension = self.device.limits().max_texture_dimension_2d;
+
+    if width > max_texture_dimension || height > max_texture_dimension {
+      let scale_factor = max_texture_dimension as f32 / width.max(height) as f32;
+      let desired_width = width as f32;
+      let desired_height = height as f32;
+
+      width = (desired_width * scale_factor) as u32;
+      height = (desired_height * scale_factor) as u32;
+
+      log::warn!(
+        "Window size clamped from {}px x {}px to {}px x {}px",
+        desired_width,
+        desired_height,
+        width,
+        height
+      );
+    }
 
     self.config.width = width.min(max_texture_dimension);
     self.config.height = height.min(max_texture_dimension);
