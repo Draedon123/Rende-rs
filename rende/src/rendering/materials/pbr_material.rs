@@ -22,7 +22,12 @@ impl Material for PbrMaterial {
     ShaderId("Rende_PBR_Material")
   }
 
-  fn bind_group(&self, device: &wgpu::Device, asset_manager: &AssetManager) -> wgpu::BindGroup {
+  fn bind_group(
+    &self,
+    device: &wgpu::Device,
+    bind_group_layout: &wgpu::BindGroupLayout,
+    asset_manager: &AssetManager,
+  ) -> wgpu::BindGroup {
     let texture = asset_manager.get_texture(&self.diffuse_texture).unwrap();
     let sampler = asset_manager.get_sampler(&self.diffuse_sampler).unwrap();
 
@@ -32,7 +37,7 @@ impl Material for PbrMaterial {
 
     device.create_bind_group(&wgpu::BindGroupDescriptor {
       label: Some("PBR Material Bind Group"),
-      layout: &device.create_bind_group_layout(&self.bind_group_layout_descriptor()),
+      layout: bind_group_layout,
       entries: &[
         wgpu::BindGroupEntry {
           binding: 0,

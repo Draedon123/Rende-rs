@@ -1,11 +1,11 @@
 use std::collections::{HashMap, hash_map::Entry};
 
-use crate::rendering::materials::Material;
+use crate::{asset_manager::AssetManager, rendering::materials::Material};
 
 pub struct RenderPipelineManager {
   pipelines: HashMap<RenderPipelineConfig, wgpu::RenderPipeline>,
   shaders: HashMap<ShaderId, wgpu::ShaderModule>,
-  bind_group_layouts: HashMap<BindGroupLayoutId, wgpu::BindGroupLayout>,
+  bind_groups: HashMap<BindGroupLayoutId, (wgpu::BindGroupLayout, wgpu::BindGroup)>,
   texture_format: wgpu::TextureFormat,
 }
 
@@ -14,7 +14,7 @@ impl RenderPipelineManager {
     Self {
       pipelines: HashMap::new(),
       shaders: HashMap::new(),
-      bind_group_layouts: HashMap::new(),
+      bind_groups: HashMap::new(),
       texture_format,
     }
   }
@@ -33,7 +33,8 @@ impl RenderPipelineManager {
     &mut self,
     material: &dyn Material,
     device: &wgpu::Device,
-  ) -> anyhow::Result<&wgpu::RenderPipeline> {
+    asset_manager: &AssetManager,
+  ) -> anyhow::Result<(&wgpu::RenderPipeline, &wgpu::BindGroup)> {
     let config = Self::pipeline_config(material)?;
 
     let shader_entry = self.shaders.entry(config.shader);
@@ -42,9 +43,14 @@ impl RenderPipelineManager {
     }
 
     self
-      .bind_group_layouts
+      .bind_groups
       .entry(config.bind_group_layout)
-      .or_insert_with(|| device.create_bind_group_layout(&material.bind_group_layout_descriptor()));
+      .or_insert_with(|| {
+        let layout = device.create_bind_group_layout(&material.bind_group_layout_descriptor());
+        let bind_group = material.bind_group(device, &layout, asset_manager);
+
+        (layout, bind_group)
+      });
 
     self.get_or_create_from_config(config, device)
   }
@@ -53,14 +59,17 @@ impl RenderPipelineManager {
     &mut self,
     config: RenderPipelineConfig,
     device: &wgpu::Device,
-  ) -> anyhow::Result<&wgpu::RenderPipeline> {
+  ) -> anyhow::Result<(&wgpu::RenderPipeline, &wgpu::BindGroup)> {
     if !self.pipelines.contains_key(&config) {
       let pipeline = self.create(device, &config)?;
 
       self.pipelines.insert(config, pipeline);
     }
 
-    Ok(self.pipelines.get(&config).unwrap())
+    let pipeline = self.pipelines.get(&config).unwrap();
+    let bind_group = &self.bind_groups.get(&config.bind_group_layout).unwrap().1;
+
+    Ok((pipeline, bind_group))
   }
 
   fn create(
@@ -99,13 +108,14 @@ impl RenderPipelineManager {
       ],
     });
 
-    let bind_group_layout_1 = self
-      .bind_group_layouts
-      .get(&config.bind_group_layout)
-      .ok_or(anyhow::anyhow!(
-        "Bind group layout with ID \"{}\" not found",
-        config.bind_group_layout.0
-      ))?;
+    let (bind_group_layout_1, _) =
+      self
+        .bind_groups
+        .get(&config.bind_group_layout)
+        .ok_or(anyhow::anyhow!(
+          "Bind group layout with ID \"{}\" not found",
+          config.bind_group_layout.0
+        ))?;
 
     let pipeline_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
       label: Some(config.bind_group_layout.0),

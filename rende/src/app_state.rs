@@ -420,12 +420,21 @@ impl State {
     });
 
     for (i, (_, mesh_renderer)) in meshes.enumerate() {
-      render_pass.set_pipeline(
-        self
-          .render_pipeline_manager
-          .get_or_create_from_material(mesh_renderer.material.as_ref(), &self.device)
-          .unwrap(),
-      );
+      let (render_pipeline, bind_group) =
+        match self.render_pipeline_manager.get_or_create_from_material(
+          mesh_renderer.material.as_ref(),
+          &self.device,
+          &self.asset_manager,
+        ) {
+          Ok(data) => data,
+          Err(error) => {
+            // TODO: say which mesh failed to render
+            log::error!("Failed to get render pipeline and bind groups: {error}");
+            continue;
+          }
+        };
+
+      render_pass.set_pipeline(render_pipeline);
 
       let model_matrix = mesh_renderer.model_matrix().to_cols_array();
       let normal_matrix = mesh_renderer.normal_matrix();
@@ -451,14 +460,7 @@ impl State {
         &[self.matrices_buffer_stride * i as u32],
       );
 
-      render_pass.set_bind_group(
-        1,
-        // TODO: don't create new bind group every frame
-        &mesh_renderer
-          .material
-          .bind_group(&self.device, &self.asset_manager),
-        &[],
-      );
+      render_pass.set_bind_group(1, bind_group, &[]);
 
       let mesh = self
         .asset_manager
