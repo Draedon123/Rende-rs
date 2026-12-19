@@ -1,4 +1,5 @@
 use std::{
+  iter::Zip,
   num::NonZeroUsize,
   slice::{Iter, IterMut},
 };
@@ -70,11 +71,19 @@ impl<T> SparseVec<T> {
     self.vec.get_mut(vec_index)
   }
 
-  pub fn with_indices(&self) -> std::iter::Zip<Iter<'_, T>, Iter<'_, usize>> {
+  pub fn iter(&self) -> Iter<'_, T> {
+    self.vec.iter()
+  }
+
+  pub fn iter_mut(&mut self) -> IterMut<'_, T> {
+    self.vec.iter_mut()
+  }
+
+  pub fn with_indices(&self) -> Zip<Iter<'_, T>, Iter<'_, usize>> {
     self.vec.iter().zip(self.reverse_index_map.iter())
   }
 
-  pub fn with_indices_mut(&mut self) -> std::iter::Zip<IterMut<'_, T>, IterMut<'_, usize>> {
+  pub fn with_indices_mut(&mut self) -> Zip<IterMut<'_, T>, IterMut<'_, usize>> {
     self.vec.iter_mut().zip(self.reverse_index_map.iter_mut())
   }
 
