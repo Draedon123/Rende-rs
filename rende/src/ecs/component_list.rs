@@ -87,14 +87,14 @@ impl<'a, C: Component> Iterator for MultipleMutIter<'a, C> {
   type Item = (Entity, &'a mut C);
 
   fn next(&mut self) -> Option<Self::Item> {
-    let (component, entity_index) = self.components.next()?;
-    let entity_id = *entity_index;
-    let entity = Entity::new(entity_id);
+    loop {
+      let (component, entity_index) = self.components.next()?;
+      let entity_id = *entity_index;
+      let entity = Entity::new(entity_id);
 
-    if self.entities.contains(&entity) {
-      Some((entity, component))
-    } else {
-      None
+      if self.entities.contains(&entity) {
+        return Some((entity, component));
+      }
     }
   }
 }
