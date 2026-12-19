@@ -135,11 +135,13 @@ mod tests {
   fn insert_and_get_component() {
     let mut world = World::new();
     let entity = world.spawn();
-    let component = TestComponentA(0);
+    let component_1 = TestComponentA(0);
+    let component_2 = TestComponentA(1);
 
-    world.insert(&entity, component);
+    world.insert(&entity, component_1);
+    world.insert(&entity, component_2);
 
-    assert_eq!(Some(&component), world.get::<TestComponentA>(&entity));
+    assert_eq!(world.get::<TestComponentA>(&entity), Some(&component_2));
   }
 
   #[test]

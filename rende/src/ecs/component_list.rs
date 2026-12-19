@@ -120,16 +120,20 @@ mod tests {
     let entity_d = world.spawn();
     let entity_e = world.spawn();
 
-    let mut component_b = TestComponent(0);
-    let mut component_c = TestComponent(1);
+    let component_b1 = TestComponent(0);
+    let mut component_b2 = TestComponent(1);
+    let mut component_c = TestComponent(2);
 
-    component_list.add(&entity_b, component_b);
+    component_list.add(&entity_b, component_b1);
+    component_list.add(&entity_b, component_b2);
     component_list.add(&entity_c, component_c);
+
+    assert_eq!(component_list.components.len(), 2);
 
     let entities = [entity_a, entity_b, entity_c, entity_d, entity_e];
     let mut components = component_list.get_mut_multiple(&entities);
 
-    assert_eq!(components.next(), Some((entity_b, &mut component_b)));
+    assert_eq!(components.next(), Some((entity_b, &mut component_b2)));
     assert_eq!(components.next(), Some((entity_c, &mut component_c)));
     assert_eq!(components.next(), None);
   }
