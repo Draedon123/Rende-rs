@@ -41,8 +41,15 @@ pub fn impl_query_data(input: proc_macro::TokenStream) -> proc_macro::TokenStrea
 }
 
 fn _impl_query_data(num_components: usize) -> proc_macro2::TokenStream {
+  let list_indices = (0..num_components).map(|i| LitInt::new(&format!("{i}"), Span::call_site()));
+  let query_iter_name = Ident::new(&format!("QueryIter{num_components}"), Span::call_site());
+
   let type_names: Vec<_> = (1..=num_components)
     .map(|i| Ident::new(&format!("C{i}"), Span::call_site()))
+    .collect();
+
+  let type_names_lowercase: Vec<_> = (1..=num_components)
+    .map(|i| Ident::new(&format!("c{i}"), Span::call_site()))
     .collect();
 
   let type_var_names: Vec<_> = (1..=num_components)
@@ -52,45 +59,6 @@ fn _impl_query_data(num_components: usize) -> proc_macro2::TokenStream {
   let list_names: Vec<_> = (1..=num_components)
     .map(|i| Ident::new(&format!("c{i}_list"), Span::call_site()))
     .collect();
-
-  let matches_names: Vec<_> = (1..=num_components)
-    .map(|i| Ident::new(&format!("c{i}_matches"), Span::call_site()))
-    .collect();
-
-  let mut matches_iter = matches_names.iter();
-  let first_match_name = matches_iter.next().unwrap();
-
-  let zip_chain = matches_iter.fold(
-    quote! { #first_match_name },
-    |acc, name| quote! { #acc.zip(#name) },
-  );
-
-  let mut component_iter = type_var_names.iter();
-  let first_component_name = component_iter.next().unwrap();
-
-  let tuple_match_pattern = component_iter.fold(
-    quote! { (entity, #first_component_name) },
-    |acc, name| quote! { (#acc, (_, #name)) },
-  );
-
-  let coercions = type_names
-    .iter()
-    .zip(type_var_names.iter())
-    .map(|(ty, name)| quote! { #ty::coerce(#name) });
-
-  let zip_output = quote! {
-    #zip_chain
-      .filter_map(|#tuple_match_pattern| {
-        Some(
-          (
-            entity,
-            (
-              #(#coercions),*
-            )
-          )
-        )
-      })
-  };
 
   let output = quote! {
     impl<#(#type_names: ComponentAccess),*> QueryData for (#(#type_names),*) {
@@ -143,15 +111,77 @@ fn _impl_query_data(num_components: usize) -> proc_macro2::TokenStream {
         components: &'a mut naga::FastHashMap<TypeId, Box<dyn TypeErasedComponentList>>,
         entities: &'a [Entity],
       ) -> impl Iterator<Item = (Entity, Self::Item<'a>)>{
-        let lists = Self::get_lists(components);
+        #query_iter_name::<'a, #(#type_names),*>::new(Self::get_lists(components), entities)
+      }
+    }
 
-        Self::get_lists(components).into_iter().flat_map(|(#(#list_names),*)| {
-          #(
-            let #matches_names = #list_names.get_mut_multiple(entities);
-          )*
+    pub struct #query_iter_name<'a, #(#type_names: ComponentAccess),*> {
+      #(#list_names: *mut ComponentList<#type_names::Component>,)*
+      entities: std::slice::Iter<'a, Entity>,
+      queried_entities: naga::FastHashSet<Entity>,
+    }
 
-          #zip_output
-        })
+    impl<'a, #(#type_names: ComponentAccess),*> #query_iter_name<'a, #(#type_names),*> {
+      pub fn new(
+        lists: Option<(
+          #(&'a mut ComponentList<#type_names::Component>,)*
+        )>,
+        entities: &'a[Entity],
+      ) -> Self {
+        match lists {
+          Some(lists) => Self {
+            #(#list_names: lists.#list_indices,)*
+            entities: entities.iter(),
+            queried_entities: naga::FastHashSet::default(),
+          },
+          None => Self {
+            #(#list_names: std::ptr::null_mut(),)*
+            entities: [].iter(),
+            queried_entities: naga::FastHashSet::default(),
+          },
+        }
+      }
+    }
+
+    impl<'a, #(#type_names: ComponentAccess),*> Iterator for #query_iter_name<'a, #(#type_names),*> {
+      type Item = (Entity, (
+        #(#type_names::Ref<'a>),*
+      ));
+
+      fn next(&mut self) -> Option<Self::Item> {
+        loop {
+          let entity = self.entities.next()?;
+
+          if self.queried_entities.contains(entity) {
+            log::warn!("Duplicate entities passed into QueryIter{}: {:?}", #num_components, entity);
+
+            continue;
+          };
+
+          // SAFETY:
+          //
+          // - A component must not be yielded twice. This happens when the same entity is passed in,
+          // which is prevented above, or if two entities share the same component, which is currently
+          // impossible since ComponentList::add takes ownership of the component being added.
+          // - `self.cx_list` must be valid pointers. They are only `null_mut` if `self.entities` is an
+          // empty iterator, in which case, this block is never reached
+          // - `self.cx_list` should not be mutated while this exists. This will never happen since
+          // QueryIter::new takes in an exclusive mutable reference to the lists
+          unsafe {
+            #(
+              let Some(#type_names_lowercase) = (*self. #list_names).get_mut(entity) else {
+                continue;
+              };
+            )*
+
+            return Some((
+              *entity,
+              (
+                #(#type_names::coerce(#type_names_lowercase)),*
+              )
+            ));
+          }
+        }
       }
     }
   };
@@ -165,7 +195,7 @@ mod tests {
 
   #[test]
   fn test_expansion() {
-    let output = _impl_query_data(3);
+    let output = _impl_query_data(4);
 
     let file: syn::File = syn::parse2(output).unwrap();
 
