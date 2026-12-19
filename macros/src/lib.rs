@@ -143,6 +143,8 @@ fn _impl_query_data(num_components: usize) -> proc_macro2::TokenStream {
         components: &'a mut naga::FastHashMap<TypeId, Box<dyn TypeErasedComponentList>>,
         entities: &'a [Entity],
       ) -> impl Iterator<Item = (Entity, Self::Item<'a>)>{
+        let lists = Self::get_lists(components);
+
         Self::get_lists(components).into_iter().flat_map(|(#(#list_names),*)| {
           #(
             let #matches_names = #list_names.get_mut_multiple(entities);
