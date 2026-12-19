@@ -127,6 +127,10 @@ mod tests {
   struct TestComponentB(u32);
   impl Component for TestComponentB {}
 
+  #[derive(Clone, PartialEq, Debug, Copy)]
+  struct TestComponentC(u32);
+  impl Component for TestComponentC {}
+
   #[test]
   fn insert_and_get_component() {
     let mut world = World::new();
@@ -185,27 +189,51 @@ mod tests {
     let mut world = World::new();
 
     world.spawn();
-    let entity_1 = world.spawn();
-    let entity_2 = world.spawn();
+    let entity_ab_1 = world.spawn();
+    let entity_ab_2 = world.spawn();
+    let entity_ac_1 = world.spawn();
+    let entity_ac_2 = world.spawn();
 
-    let component_a = TestComponentA(0);
-    let mut component_b = TestComponentB(1);
+    let mut component_a = TestComponentA(0);
+    let component_b = TestComponentB(1);
+    let component_c = TestComponentC(2);
 
-    world.insert(&entity_1, component_a);
-    world.insert(&entity_1, component_b);
-    world.insert(&entity_2, component_a);
-    world.insert(&entity_2, component_b);
+    world.insert(&entity_ab_1, component_a);
+    world.insert(&entity_ab_1, component_b);
+    world.insert(&entity_ab_2, component_a);
+    world.insert(&entity_ab_2, component_b);
 
-    let mut query = world.query::<(&TestComponentA, &mut TestComponentB)>();
+    world.insert(&entity_ac_1, component_a);
+    world.insert(&entity_ac_1, component_c);
+    world.insert(&entity_ac_2, component_a);
+    world.insert(&entity_ac_2, component_c);
 
-    assert_eq!(
-      query.next(),
-      Some((entity_1, (&component_a, &mut component_b)))
-    );
+    {
+      let mut query_ab = world.query::<(&mut TestComponentA, &TestComponentB)>();
 
-    assert_eq!(
-      query.next(),
-      Some((entity_2, (&component_a, &mut component_b)))
-    );
+      assert_eq!(
+        query_ab.next(),
+        Some((entity_ab_1, (&mut component_a, &component_b)))
+      );
+      assert_eq!(
+        query_ab.next(),
+        Some((entity_ab_2, (&mut component_a, &component_b)))
+      );
+      assert_eq!(query_ab.next(), None);
+    }
+
+    {
+      let mut query_ac = world.query::<(&mut TestComponentA, &TestComponentC)>();
+
+      assert_eq!(
+        query_ac.next(),
+        Some((entity_ac_1, (&mut component_a, &component_c)))
+      );
+      assert_eq!(
+        query_ac.next(),
+        Some((entity_ac_2, (&mut component_a, &component_c)))
+      );
+      assert_eq!(query_ac.next(), None);
+    }
   }
 }
