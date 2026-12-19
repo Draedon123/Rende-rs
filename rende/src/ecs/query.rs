@@ -125,6 +125,7 @@ pub struct QueryIter<'a, C1: ComponentAccess, C2: ComponentAccess> {
   c1_list: *mut ComponentList<C1::Component>,
   c2_list: *mut ComponentList<C2::Component>,
   entities: std::slice::Iter<'a, Entity>,
+  queried_entities: naga::FastHashSet<Entity>,
 }
 
 impl<'a, C1: ComponentAccess, C2: ComponentAccess> QueryIter<'a, C1, C2> {
@@ -140,11 +141,13 @@ impl<'a, C1: ComponentAccess, C2: ComponentAccess> QueryIter<'a, C1, C2> {
         c1_list: lists.0,
         c2_list: lists.1,
         entities: entities.iter(),
+        queried_entities: naga::FastHashSet::default(),
       },
       None => Self {
         c1_list: std::ptr::null_mut(),
         c2_list: std::ptr::null_mut(),
         entities: [].iter(),
+        queried_entities: naga::FastHashSet::default(),
       },
     }
   }
@@ -156,8 +159,22 @@ impl<'a, C1: ComponentAccess, C2: ComponentAccess> Iterator for QueryIter<'a, C1
   fn next(&mut self) -> Option<Self::Item> {
     loop {
       let entity = *self.entities.next()?;
+      if self.queried_entities.contains(&entity) {
+        log::warn!("Duplicate entities passed into QueryIter: {:?}", entity);
 
-      // TODO: document/make safe
+        continue;
+      };
+
+      // SAFETY:
+      //
+      // - A component must not be yielded twice. This happens when the same entity is passed in,
+      // which is prevented above, or if two entities share the same component, which is currently
+      // impossible since ComponentList::add takes ownership of the component being added.
+      // - `self.cx_list` must be valid pointers. They are only `null_mut` if `self.entities` is an
+      // empty iterator, in which case, this block is never reached
+      // - `self.cx_list` should not be mutated while this exists. This will never happen since
+      // QueryIter::new takes in an exclusive mutable reference to the lists
+
       unsafe {
         let Some(c1) = (*self.c1_list).get_mut(&entity) else {
           continue;
