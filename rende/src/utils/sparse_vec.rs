@@ -34,6 +34,13 @@ impl<T> SparseVec<T> {
       self.indices.resize(index + 1, None);
     }
 
+    let existing_index = self.indices[index];
+    if let Some(existing_index) = existing_index {
+      self.vec[existing_index.get() - 1] = item;
+
+      return;
+    };
+
     self.vec.push(item);
     self.reverse_index_map.push(index);
     // will never be `None` since `self.vec` just got pushed to
@@ -102,12 +109,13 @@ mod tests {
 
     vec.insert(0, 10);
     vec.insert(10, 50);
+    vec.insert(10, 60);
     vec.insert(1000, 100);
 
     assert_eq!(vec.len(), 3);
 
     assert_eq!(vec.get(0), Some(&10));
-    assert_eq!(vec.get(10), Some(&50));
+    assert_eq!(vec.get(10), Some(&60));
     assert_eq!(vec.get(1000), Some(&100));
     assert_eq!(vec.get(10000), None);
   }
