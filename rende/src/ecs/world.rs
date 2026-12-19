@@ -238,4 +238,20 @@ mod tests {
       assert_eq!(query_ac.next(), None);
     }
   }
+
+  #[test]
+  fn query_empty() {
+    let mut world = World::new();
+    assert_eq!(world.query::<&TestComponentA>().next(), None);
+
+    let entity = world.spawn();
+    assert_eq!(world.query::<&TestComponentA>().next(), None);
+
+    world.insert(&entity, TestComponentB(0));
+    assert_eq!(world.query::<&TestComponentA>().next(), None);
+    assert_eq!(
+      world.query::<(&TestComponentA, &TestComponentB)>().next(),
+      None
+    );
+  }
 }
