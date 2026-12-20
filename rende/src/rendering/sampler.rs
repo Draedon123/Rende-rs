@@ -2,7 +2,7 @@ use anyhow::{Context, anyhow};
 
 #[derive(Default)]
 pub struct TextureSamplerBuilder<'a> {
-  descriptor: wgpu::SamplerDescriptor<'a>,
+  pub(crate) descriptor: wgpu::SamplerDescriptor<'a>,
 }
 
 impl<'a> TextureSamplerBuilder<'a> {
@@ -85,7 +85,7 @@ impl<'a> TextureSamplerBuilder<'a> {
   }
 
   pub fn build(self, device: &wgpu::Device) -> anyhow::Result<wgpu::Sampler> {
-    self.validate().with_context(|| {
+    Self::validate_descriptor(&self.descriptor).with_context(|| {
       format!(
         "TextureSamplerBuilder::build validation failed for Texture with label: {:?}",
         self.descriptor.label
@@ -95,15 +95,15 @@ impl<'a> TextureSamplerBuilder<'a> {
     Ok(device.create_sampler(&self.descriptor))
   }
 
-  pub fn validate(&self) -> anyhow::Result<()> {
-    if self.descriptor.anisotropy_clamp == 0 {
+  pub fn validate_descriptor(descriptor: &wgpu::SamplerDescriptor) -> anyhow::Result<()> {
+    if descriptor.anisotropy_clamp == 0 {
       return Err(anyhow!("Anisotropy clamp must be at least 1"));
     }
 
-    if self.descriptor.anisotropy_clamp > 1
-      && (self.descriptor.mag_filter != wgpu::FilterMode::Linear
-        || self.descriptor.min_filter != wgpu::FilterMode::Linear
-        || self.descriptor.mipmap_filter != wgpu::MipmapFilterMode::Linear)
+    if descriptor.anisotropy_clamp > 1
+      && (descriptor.mag_filter != wgpu::FilterMode::Linear
+        || descriptor.min_filter != wgpu::FilterMode::Linear
+        || descriptor.mipmap_filter != wgpu::MipmapFilterMode::Linear)
     {
       return Err(anyhow!(
         "An anisotropy clamp greater than 1 requires all filter modes to be Linear"

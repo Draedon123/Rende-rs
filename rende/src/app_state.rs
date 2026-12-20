@@ -5,9 +5,7 @@ use winit::{keyboard::KeyCode, window::Window};
 
 use crate::{
   BufferAllocator,
-  asset_manager::{
-    AssetHandle, AssetManager, MaterialHandle, MeshHandle, SamplerHandle, TextureHandle,
-  },
+  asset_manager::{AssetHandle, AssetManager, MaterialHandle, MeshHandle, TextureHandle},
   buffer_allocator::BufferHandle,
   cameras,
   ecs::World,
@@ -17,7 +15,6 @@ use crate::{
     Texture, TextureBuilder,
     materials::Material,
     meshes::{MeshData, MeshRenderer},
-    sampler::TextureSamplerBuilder,
   },
 };
 
@@ -106,7 +103,7 @@ impl State {
       color_space: wgpu::SurfaceColorSpace::Auto,
     };
 
-    let asset_manager = AssetManager::new();
+    let asset_manager = AssetManager::new(&device);
     let mut buffer_allocator = BufferAllocator::new();
     let render_pipeline_manager = RenderPipelineManager::new(surface_format);
 
@@ -240,13 +237,6 @@ impl State {
 
   pub fn add_material<M: Material>(&mut self, material: M) -> AssetHandle<MaterialHandle> {
     self.asset_manager.add_material(material)
-  }
-
-  pub fn add_sampler(
-    &mut self,
-    sampler: TextureSamplerBuilder,
-  ) -> anyhow::Result<AssetHandle<SamplerHandle>> {
-    Ok(self.asset_manager.add_sampler(sampler.build(&self.device)?))
   }
 
   pub fn resize(&mut self, mut width: u32, mut height: u32) {

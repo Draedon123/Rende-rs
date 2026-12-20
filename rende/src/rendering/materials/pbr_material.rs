@@ -9,7 +9,7 @@ use crate::{
 #[derive(Clone, Copy, Debug)]
 pub struct PbrMaterial {
   pub diffuse_texture: AssetHandle<TextureHandle>,
-  pub diffuse_sampler: AssetHandle<SamplerHandle>,
+  pub diffuse_sampler: Option<AssetHandle<SamplerHandle>>,
 }
 
 impl Material for PbrMaterial {
@@ -30,10 +30,17 @@ impl Material for PbrMaterial {
     bind_group_layout: &wgpu::BindGroupLayout,
     asset_manager: &AssetManager,
   ) -> wgpu::BindGroup {
-    let texture = asset_manager.get_texture(&self.diffuse_texture).unwrap();
-    let sampler = asset_manager.get_sampler(&self.diffuse_sampler).unwrap();
+    let diffuse_texture = asset_manager.get_texture(&self.diffuse_texture).unwrap();
 
-    let texture_view = texture
+    let diffuse_sampler_handle = self
+      .diffuse_sampler
+      .unwrap_or_else(|| *asset_manager.default_sampler_handle());
+
+    let diffuse_sampler = asset_manager
+      .get_sampler_by_handle(&diffuse_sampler_handle)
+      .unwrap();
+
+    let texture_view = diffuse_texture
       .raw
       .create_view(&wgpu::TextureViewDescriptor::default());
 
@@ -47,7 +54,7 @@ impl Material for PbrMaterial {
         },
         wgpu::BindGroupEntry {
           binding: 1,
-          resource: wgpu::BindingResource::Sampler(sampler),
+          resource: wgpu::BindingResource::Sampler(diffuse_sampler),
         },
       ],
     })
@@ -119,9 +126,7 @@ impl PbrMaterialBuilder {
       "PbrMaterialBuilder::build: missing diffuse texture"
     ))?;
     // TODO: default sampler
-    let diffuse_sampler = self.diffuse_sampler.ok_or(anyhow!(
-      "PbrMaterialBuilder::build: missing diffuse sampler"
-    ))?;
+    let diffuse_sampler = self.diffuse_sampler;
 
     Ok(PbrMaterial {
       diffuse_texture,

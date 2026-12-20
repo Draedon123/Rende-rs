@@ -8,7 +8,6 @@ use rende_rs::{
     TextureBuilder,
     materials::PbrMaterial,
     meshes::{MeshRenderer, primitives},
-    sampler::TextureSamplerBuilder,
   },
   transforms::Transform,
 };
@@ -66,11 +65,9 @@ fn initialise_scene(state: &mut State) {
   let pavement_texture = state
     .add_unbuilt_texture(TextureBuilder::from_image(include_bytes!("assets/pavement.jpg")).unwrap())
     .unwrap();
-  let pavement_sampler = state.add_sampler(TextureSamplerBuilder::new()).unwrap();
   let pavement_material = state.add_material(
     PbrMaterial::builder()
       .diffuse_texture(pavement_texture)
-      .diffuse_sampler(pavement_sampler)
       .build()
       .unwrap(),
   );
