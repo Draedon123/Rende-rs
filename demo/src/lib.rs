@@ -87,27 +87,20 @@ fn initialise_scene(state: &mut State) {
   )
   .into_iter();
 
-  let cube_1 = state
-    .world
-    .spawn_with(SpinningCube(Vec3::ONE.normalize(), 1.0));
-  let cube_2 = state
-    .world
-    .spawn_with(SpinningCube(Vec3::new(-0.1, -0.2, -0.3).normalize(), 1.5));
-  let cube_3 = state.world.spawn_with(BobbingCube(1.0, 0.0));
-  let cube_4 = state.world.spawn_with(BobbingCube(1.5, 0.0));
-
+  state.world.spawn_with((
+    SpinningCube(Vec3::ONE.normalize(), 1.0),
+    cube_mesh_renderers.next().unwrap(),
+  ));
+  state.world.spawn_with((
+    SpinningCube(Vec3::new(-0.1, -0.2, -0.3).normalize(), 1.5),
+    cube_mesh_renderers.next().unwrap(),
+  ));
   state
     .world
-    .insert(&cube_1, cube_mesh_renderers.next().unwrap());
+    .spawn_with((BobbingCube(1.0, 0.0), cube_mesh_renderers.next().unwrap()));
   state
     .world
-    .insert(&cube_2, cube_mesh_renderers.next().unwrap());
-  state
-    .world
-    .insert(&cube_3, cube_mesh_renderers.next().unwrap());
-  state
-    .world
-    .insert(&cube_4, cube_mesh_renderers.next().unwrap());
+    .spawn_with((BobbingCube(1.5, 0.0), cube_mesh_renderers.next().unwrap()));
 }
 
 fn initialise_camera(world: &mut ecs::World) {

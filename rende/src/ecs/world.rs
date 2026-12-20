@@ -1,5 +1,7 @@
 use std::any::TypeId;
 
+use rende_macros::impl_bundle;
+
 use crate::{
   ecs::{
     Component, Entity,
@@ -39,9 +41,10 @@ impl World {
     (1..n).map(|_| self.spawn())
   }
 
-  pub fn spawn_with<C: Component>(&mut self, component: C) -> Entity {
+  pub fn spawn_with<B: Bundle>(&mut self, components: B) -> Entity {
     let entity = self.spawn();
-    self.insert(&entity, component);
+
+    components.insert(self, &entity);
 
     entity
   }
@@ -114,6 +117,24 @@ impl Default for World {
     Self::new()
   }
 }
+
+pub trait Bundle {
+  fn insert(self, world: &mut World, entity: &Entity);
+}
+
+impl<C: Component> Bundle for C {
+  fn insert(self, world: &mut World, entity: &Entity) {
+    world.insert(entity, self);
+  }
+}
+
+impl_bundle!(2);
+impl_bundle!(3);
+impl_bundle!(4);
+impl_bundle!(5);
+impl_bundle!(6);
+impl_bundle!(7);
+impl_bundle!(8);
 
 #[cfg(test)]
 mod tests {
