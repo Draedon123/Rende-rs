@@ -67,10 +67,13 @@ fn initialise_scene(state: &mut State) {
     .add_unbuilt_texture(TextureBuilder::from_image(include_bytes!("assets/pavement.jpg")).unwrap())
     .unwrap();
   let pavement_sampler = state.add_sampler(TextureSamplerBuilder::new()).unwrap();
-  let pavement_material = state.add_material(PbrMaterial {
-    diffuse_texture: pavement_texture,
-    diffuse_sampler: pavement_sampler,
-  });
+  let pavement_material = state.add_material(
+    PbrMaterial::builder()
+      .diffuse_texture(pavement_texture)
+      .diffuse_sampler(pavement_sampler)
+      .build()
+      .unwrap(),
+  );
 
   let spinning_cubes = [
     (

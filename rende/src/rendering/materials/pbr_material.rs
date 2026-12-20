@@ -1,3 +1,5 @@
+use anyhow::anyhow;
+
 use crate::{
   asset_manager::{AssetHandle, AssetManager, SamplerHandle, TextureHandle},
   render_pipeline_manager::{BindGroupLayoutId, ShaderId},
@@ -77,5 +79,59 @@ impl Material for PbrMaterial {
 
   fn bind_group_id(&self) -> BindGroupLayoutId {
     BindGroupLayoutId("Rende_PBR_Material")
+  }
+}
+
+impl PbrMaterial {
+  pub fn builder() -> PbrMaterialBuilder {
+    PbrMaterialBuilder::new()
+  }
+}
+
+pub struct PbrMaterialBuilder {
+  diffuse_texture: Option<AssetHandle<TextureHandle>>,
+  diffuse_sampler: Option<AssetHandle<SamplerHandle>>,
+}
+
+impl PbrMaterialBuilder {
+  pub fn new() -> Self {
+    Self {
+      diffuse_texture: None,
+      diffuse_sampler: None,
+    }
+  }
+
+  pub fn diffuse_texture(mut self, texture: AssetHandle<TextureHandle>) -> Self {
+    self.diffuse_texture = Some(texture);
+
+    self
+  }
+
+  pub fn diffuse_sampler(mut self, sampler: AssetHandle<SamplerHandle>) -> Self {
+    self.diffuse_sampler = Some(sampler);
+
+    self
+  }
+
+  pub fn build(self) -> anyhow::Result<PbrMaterial> {
+    // TODO: default (black?) texture
+    let diffuse_texture = self.diffuse_texture.ok_or(anyhow!(
+      "PbrMaterialBuilder::build: missing diffuse texture"
+    ))?;
+    // TODO: default sampler
+    let diffuse_sampler = self.diffuse_sampler.ok_or(anyhow!(
+      "PbrMaterialBuilder::build: missing diffuse sampler"
+    ))?;
+
+    Ok(PbrMaterial {
+      diffuse_texture,
+      diffuse_sampler,
+    })
+  }
+}
+
+impl Default for PbrMaterialBuilder {
+  fn default() -> Self {
+    Self::new()
   }
 }
