@@ -54,21 +54,22 @@ pub fn configure_app(app: &mut App) {
 fn initialise_scene(state: &mut State) {
   initialise_camera(&mut state.world);
 
-  let cube_mesh_data = primitives::Cube::new(1.0)
-    .into_builder()
-    .positions()
-    .normals()
-    .uvs()
-    .build();
+  let cube_mesh = state.add_mesh(
+    primitives::Cube::new(1.0)
+      .into_builder()
+      .with_positions()
+      .with_normals()
+      .with_uvs()
+      .build(),
+  );
 
-  let cube_mesh_handle = state.add_mesh(cube_mesh_data);
   let pavement_texture = state
     .add_texture(TextureBuilder::from_image(include_bytes!("assets/pavement.jpg")).unwrap())
     .unwrap();
   let pavement_sampler = state.add_sampler(TextureSamplerBuilder::new()).unwrap();
 
   let mut cube_mesh_renderers = MeshRenderer::new_n(
-    cube_mesh_handle,
+    cube_mesh,
     std::iter::repeat_with(|| {
       Box::new(PbrMaterial {
         diffuse_texture: pavement_texture,

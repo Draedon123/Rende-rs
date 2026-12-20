@@ -172,19 +172,19 @@ impl CubeBuilder {
     }
   }
 
-  pub fn positions(mut self) -> Self {
+  pub fn with_positions(mut self) -> Self {
     self.mesh_builder = self.mesh_builder.positions(self.cube.vertex_positions());
 
     self
   }
 
-  pub fn normals(mut self) -> Self {
+  pub fn with_normals(mut self) -> Self {
     self.mesh_builder = self.mesh_builder.normals(self.cube.vertex_normals());
 
     self
   }
 
-  pub fn uvs(mut self) -> Self {
+  pub fn with_uvs(mut self) -> Self {
     self.mesh_builder = self.mesh_builder.uvs(self.cube.vertex_uvs());
 
     self
