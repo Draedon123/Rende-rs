@@ -1,22 +1,21 @@
 use glam::{Mat3, Mat4};
 
 use crate::{
-  asset_manager::{AssetHandle, MeshHandle},
+  asset_manager::{AssetHandle, MaterialHandle, MeshHandle},
   ecs::Component,
-  rendering::materials::Material,
   transforms::Transform,
 };
 
 pub struct MeshRenderer {
   pub mesh_handle: AssetHandle<MeshHandle>,
-  pub material: Box<dyn Material>,
+  pub material: AssetHandle<MaterialHandle>,
   pub transform: Transform,
 }
 
 impl MeshRenderer {
   pub fn new(
     mesh_handle: AssetHandle<MeshHandle>,
-    material: Box<dyn Material>,
+    material: AssetHandle<MaterialHandle>,
     transform: Transform,
   ) -> Self {
     Self {
@@ -28,7 +27,7 @@ impl MeshRenderer {
 
   pub fn new_n(
     mesh_handle: AssetHandle<MeshHandle>,
-    materials: impl Iterator<Item = Box<dyn Material>>,
+    materials: impl Iterator<Item = AssetHandle<MaterialHandle>>,
     transforms: impl Iterator<Item = Transform>,
   ) -> Vec<Self> {
     transforms

@@ -6,7 +6,7 @@ use rende_rs::{
   ecs::{self, Component},
   rendering::{
     TextureBuilder,
-    materials::{Material, PbrMaterial},
+    materials::PbrMaterial,
     meshes::{MeshRenderer, primitives},
     sampler::TextureSamplerBuilder,
   },
@@ -64,19 +64,17 @@ fn initialise_scene(state: &mut State) {
   );
 
   let pavement_texture = state
-    .add_texture(TextureBuilder::from_image(include_bytes!("assets/pavement.jpg")).unwrap())
+    .add_unbuilt_texture(TextureBuilder::from_image(include_bytes!("assets/pavement.jpg")).unwrap())
     .unwrap();
   let pavement_sampler = state.add_sampler(TextureSamplerBuilder::new()).unwrap();
+  let pavement_material = state.add_material(PbrMaterial {
+    diffuse_texture: pavement_texture,
+    diffuse_sampler: pavement_sampler,
+  });
 
   let mut cube_mesh_renderers = MeshRenderer::new_n(
     cube_mesh,
-    std::iter::repeat_with(|| {
-      Box::new(PbrMaterial {
-        diffuse_texture: pavement_texture,
-        diffuse_sampler: pavement_sampler,
-      }) as Box<dyn Material>
-    })
-    .take(4),
+    std::iter::repeat_with(|| pavement_material),
     vec![
       Transform::new_with_position(Vec3::new(-1.5, 0.0, -1.5)),
       Transform::new_with_position(Vec3::new(1.5, 0.0, 1.5)),

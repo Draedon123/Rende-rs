@@ -4,7 +4,7 @@ use crate::{
   rendering::Shader,
 };
 
-pub trait Material {
+pub trait Material: 'static {
   fn shader(&self) -> Shader<'_>;
   fn shader_id(&self) -> ShaderId;
   fn bind_group(

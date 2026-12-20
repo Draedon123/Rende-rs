@@ -4,6 +4,7 @@ use crate::{
   BufferAllocator,
   rendering::{
     Texture,
+    materials::Material,
     meshes::{GpuMesh, MeshData},
   },
 };
@@ -11,6 +12,7 @@ use crate::{
 pub struct AssetManager {
   meshes: AssetManagerSingle<MeshHandle, GpuMesh>,
   textures: AssetManagerSingle<TextureHandle, Texture>,
+  materials: AssetManagerSingle<MaterialHandle, Box<dyn Material>>,
   samplers: AssetManagerSingle<SamplerHandle, wgpu::Sampler>,
 }
 
@@ -19,6 +21,7 @@ impl AssetManager {
     Self {
       meshes: AssetManagerSingle::new(),
       textures: AssetManagerSingle::new(),
+      materials: AssetManagerSingle::new(),
       samplers: AssetManagerSingle::new(),
     }
   }
@@ -37,6 +40,10 @@ impl AssetManager {
     self.textures.add(texture)
   }
 
+  pub fn add_material<M: Material>(&mut self, material: M) -> AssetHandle<MaterialHandle> {
+    self.materials.add(Box::new(material))
+  }
+
   pub fn add_sampler(&mut self, sampler: wgpu::Sampler) -> AssetHandle<SamplerHandle> {
     self.samplers.add(sampler)
   }
@@ -49,6 +56,10 @@ impl AssetManager {
     self.textures.get(handle)
   }
 
+  pub fn get_material(&self, handle: &AssetHandle<MaterialHandle>) -> Option<&dyn Material> {
+    self.materials.get(handle).map(|material| &**material)
+  }
+
   pub fn get_sampler(&self, handle: &AssetHandle<SamplerHandle>) -> Option<&wgpu::Sampler> {
     self.samplers.get(handle)
   }
@@ -57,6 +68,7 @@ impl AssetManager {
     self.meshes.remove(handle);
   }
 
+  // TODO: some check/warning about materials using destroyed/missing textures
   pub fn destroy_texture(&mut self, handle: &AssetHandle<TextureHandle>) {
     self.textures.remove(handle);
   }
@@ -129,3 +141,6 @@ pub struct TextureHandle;
 
 #[derive(Clone, Copy, Hash, PartialEq, Eq, Debug)]
 pub struct SamplerHandle;
+
+#[derive(Clone, Copy, Hash, PartialEq, Eq, Debug)]
+pub struct MaterialHandle;

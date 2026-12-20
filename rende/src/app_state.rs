@@ -5,14 +5,17 @@ use winit::{keyboard::KeyCode, window::Window};
 
 use crate::{
   BufferAllocator,
-  asset_manager::{AssetHandle, AssetManager, MeshHandle, SamplerHandle, TextureHandle},
+  asset_manager::{
+    AssetHandle, AssetManager, MaterialHandle, MeshHandle, SamplerHandle, TextureHandle,
+  },
   buffer_allocator::BufferHandle,
   cameras,
   ecs::World,
   keyboard_manager::KeyboardManager,
   render_pipeline_manager::RenderPipelineManager,
   rendering::{
-    TextureBuilder,
+    Texture, TextureBuilder,
+    materials::Material,
     meshes::{MeshData, MeshRenderer},
     sampler::TextureSamplerBuilder,
   },
@@ -224,11 +227,19 @@ impl State {
       .add_mesh(mesh, &self.device, &mut self.buffer_allocator)
   }
 
-  pub fn add_texture(
+  pub fn add_unbuilt_texture(
     &mut self,
-    texture: TextureBuilder,
+    builder: TextureBuilder,
   ) -> anyhow::Result<AssetHandle<TextureHandle>> {
-    Ok(self.asset_manager.add_texture(texture.build(&self.device)?))
+    Ok(self.asset_manager.add_texture(builder.build(&self.device)?))
+  }
+
+  pub fn add_texture(&mut self, texture: Texture) -> AssetHandle<TextureHandle> {
+    self.asset_manager.add_texture(texture)
+  }
+
+  pub fn add_material<M: Material>(&mut self, material: M) -> AssetHandle<MaterialHandle> {
+    self.asset_manager.add_material(material)
   }
 
   pub fn add_sampler(
@@ -420,19 +431,22 @@ impl State {
     });
 
     for (i, (_, mesh_renderer)) in meshes.enumerate() {
-      let (render_pipeline, bind_group) =
-        match self.render_pipeline_manager.get_or_create_from_material(
-          mesh_renderer.material.as_ref(),
-          &self.device,
-          &self.asset_manager,
-        ) {
-          Ok(data) => data,
-          Err(error) => {
-            // TODO: say which mesh failed to render
-            log::error!("Failed to get render pipeline and bind groups: {error}");
-            continue;
-          }
-        };
+      let Some(material) = self.asset_manager.get_material(&mesh_renderer.material) else {
+        log::error!("Material not found: {:?}", mesh_renderer.material);
+        continue;
+      };
+
+      let (render_pipeline, bind_group) = match self
+        .render_pipeline_manager
+        .get_or_create_from_material(material, &self.device, &self.asset_manager)
+      {
+        Ok(data) => data,
+        Err(error) => {
+          // TODO: say which mesh failed to render
+          log::error!("Failed to get render pipeline and bind groups: {error}");
+          continue;
+        }
+      };
 
       render_pass.set_pipeline(render_pipeline);
 
