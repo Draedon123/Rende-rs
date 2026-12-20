@@ -4,7 +4,7 @@
 
 Rende-rs is an ECS based 3D rendering engine made with Rust and [wgpu](https://wgpu.rs).
 
-An example application built with Rende can be found [here](https://rende-rs.draedon.xyz). Use WASD, Space, and Left Shift to move the camera. Note that the webpage requires your browser to support [WebGPU](https://webgpu.org). If you see a black screen, this is indicative that your browser/device does not support it. You may be required to enable the `enable-vulkan` browser flag, under chrome://flags.
+An example application built with Rende can be found [here](https://rende-rs.draedon.xyz). Use WASD, Space, and Left Shift to move the camera. The site requires [WebGL2](https://get.webgl.org/webgl2/), which is [widely available across all major browsers](https://caniuse.com/?search=webgl2).
 
 ## Required Software
 
