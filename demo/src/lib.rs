@@ -72,33 +72,46 @@ fn initialise_scene(state: &mut State) {
     diffuse_sampler: pavement_sampler,
   });
 
-  let mut cube_mesh_renderers = MeshRenderer::new_n(
-    cube_mesh,
-    std::iter::repeat_with(|| pavement_material),
-    vec![
-      Transform::new_with_position(Vec3::new(-1.5, 0.0, -1.5)),
-      Transform::new_with_position(Vec3::new(1.5, 0.0, 1.5)),
-      Transform::new_with_position(Vec3::new(-1.5, 0.0, 1.5)),
-      Transform::new_with_position(Vec3::new(1.5, 0.0, -1.5)),
-    ]
-    .into_iter(),
-  )
-  .into_iter();
+  let spinning_cubes = [
+    (
+      SpinningCube(Vec3::ONE.normalize(), 1.0),
+      MeshRenderer::new(
+        cube_mesh,
+        pavement_material,
+        Transform::new_with_position(Vec3::new(-1.5, 0.0, -1.5)),
+      ),
+    ),
+    (
+      SpinningCube(Vec3::new(-0.1, -0.2, -0.3).normalize(), 1.5),
+      MeshRenderer::new(
+        cube_mesh,
+        pavement_material,
+        Transform::new_with_position(Vec3::new(1.5, 0.0, 1.5)),
+      ),
+    ),
+  ];
 
-  state.world.spawn_with((
-    SpinningCube(Vec3::ONE.normalize(), 1.0),
-    cube_mesh_renderers.next().unwrap(),
-  ));
-  state.world.spawn_with((
-    SpinningCube(Vec3::new(-0.1, -0.2, -0.3).normalize(), 1.5),
-    cube_mesh_renderers.next().unwrap(),
-  ));
-  state
-    .world
-    .spawn_with((BobbingCube(1.0, 0.0), cube_mesh_renderers.next().unwrap()));
-  state
-    .world
-    .spawn_with((BobbingCube(1.5, 0.0), cube_mesh_renderers.next().unwrap()));
+  let bobbing_cubes = [
+    (
+      BobbingCube(1.0, 0.0),
+      MeshRenderer::new(
+        cube_mesh,
+        pavement_material,
+        Transform::new_with_position(Vec3::new(-1.5, 0.0, 1.5)),
+      ),
+    ),
+    (
+      BobbingCube(1.5, 0.0),
+      MeshRenderer::new(
+        cube_mesh,
+        pavement_material,
+        Transform::new_with_position(Vec3::new(1.5, 0.0, -1.5)),
+      ),
+    ),
+  ];
+
+  state.world.spawn_batch(spinning_cubes.into_iter());
+  state.world.spawn_batch(bobbing_cubes.into_iter());
 }
 
 fn initialise_camera(world: &mut ecs::World) {

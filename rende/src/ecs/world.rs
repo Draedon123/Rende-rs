@@ -49,6 +49,13 @@ impl World {
     entity
   }
 
+  pub fn spawn_batch<B: Bundle>(&mut self, bundles: impl Iterator<Item = B>) -> Vec<Entity> {
+    bundles
+      .into_iter()
+      .map(|bundle| self.spawn_with(bundle))
+      .collect()
+  }
+
   pub fn despawn(&mut self, entity: Entity) {
     for component_list in self.components.values_mut() {
       component_list.remove(&entity);
