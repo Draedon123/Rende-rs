@@ -44,13 +44,13 @@ fn start() -> Result<(), wasm_bindgen::JsValue> {
 struct SpinningCube(Vec3, f32);
 
 #[derive(Component)]
-struct BobbingCube(f32, f32);
+struct BobbingSphere(f32, f32);
 
 pub fn configure_app(app: &mut App) {
   app
     .on_start(initialise_scene)
     .on_update(update_spinning_cubes)
-    .on_update(update_bobbing_cubes);
+    .on_update(update_bobbing_spheres);
 }
 
 fn initialise_scene(state: &mut State) {
@@ -58,6 +58,15 @@ fn initialise_scene(state: &mut State) {
 
   let cube_mesh = state.add_mesh(
     primitives::Cube::new(1.0, 10)
+      .into_builder()
+      .with_positions()
+      .with_normals()
+      .with_uvs()
+      .build(),
+  );
+
+  let sphere_mesh = state.add_mesh(
+    primitives::Sphere::new(1.0, 10)
       .into_builder()
       .with_positions()
       .with_normals()
@@ -94,19 +103,19 @@ fn initialise_scene(state: &mut State) {
     ),
   ];
 
-  let bobbing_cubes = [
+  let bobbing_spheres = [
     (
-      BobbingCube(1.0, 0.0),
+      BobbingSphere(1.0, 0.0),
       MeshRenderer::new(
-        cube_mesh,
+        sphere_mesh,
         pavement_material,
         Transform::new_with_position(Vec3::new(-1.5, 0.0, 1.5)),
       ),
     ),
     (
-      BobbingCube(1.5, 0.0),
+      BobbingSphere(1.5, 0.0),
       MeshRenderer::new(
-        cube_mesh,
+        sphere_mesh,
         pavement_material,
         Transform::new_with_position(Vec3::new(1.5, 0.0, -1.5)),
       ),
@@ -114,7 +123,7 @@ fn initialise_scene(state: &mut State) {
   ];
 
   state.world.spawn_batch(spinning_cubes.into_iter());
-  state.world.spawn_batch(bobbing_cubes.into_iter());
+  state.world.spawn_batch(bobbing_spheres.into_iter());
 
   let floor = state.add_mesh(
     Plane::new(10.0, 10.0, 10, 10, Vec3::Y, 0.0)
@@ -154,10 +163,12 @@ fn update_spinning_cubes(state: &mut State, dt_s: f32) {
   }
 }
 
-fn update_bobbing_cubes(state: &mut State, dt_s: f32) {
-  let bobbing_cubes = state.world.query::<(&mut BobbingCube, &mut MeshRenderer)>();
+fn update_bobbing_spheres(state: &mut State, dt_s: f32) {
+  let spheres = state
+    .world
+    .query::<(&mut BobbingSphere, &mut MeshRenderer)>();
 
-  for (_, (bob, mesh)) in bobbing_cubes {
+  for (_, (bob, mesh)) in spheres {
     let bob_speed = bob.0;
     let bob_time = bob.1;
 

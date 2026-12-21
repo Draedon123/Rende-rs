@@ -1,0 +1,110 @@
+use std::f32;
+
+use glam::{Vec2, Vec3};
+
+use crate::rendering::meshes::{MeshBuilder, MeshData, primitives::Cube};
+
+pub struct Sphere {
+  radius: f32,
+  resolution: u32,
+}
+
+impl Sphere {
+  pub fn new(radius: f32, resolution: u32) -> Self {
+    Self { radius, resolution }
+  }
+
+  fn cube(&self) -> Cube {
+    Cube::new(self.radius * 2.0, self.resolution)
+  }
+
+  pub fn vertex_positions(&self) -> Vec<Vec3> {
+    self
+      .vertex_normals()
+      .into_iter()
+      .map(|normal| normal * self.radius)
+      .collect()
+  }
+
+  pub fn vertex_normals(&self) -> Vec<Vec3> {
+    self
+      .cube()
+      .vertex_positions()
+      .into_iter()
+      .map(|position| {
+        let p = position.normalize();
+
+        // https://mathproofs.blogspot.com/2005/07/mapping-cube-to-sphere.html
+        // uniformly distribute points across sphere's surface
+        let x =
+          p.x * (1.0 - 0.5 * p.y * p.y - 0.5 * p.z * p.z + (p.y * p.y * p.z * p.z) / 3.0).sqrt();
+        let y =
+          p.y * (1.0 - 0.5 * p.z * p.z - 0.5 * p.x * p.x + (p.z * p.z * p.x * p.x) / 3.0).sqrt();
+        let z =
+          p.z * (1.0 - 0.5 * p.x * p.x - 0.5 * p.y * p.y + (p.x * p.x * p.y * p.y) / 3.0).sqrt();
+
+        Vec3::new(x, y, z).normalize()
+      })
+      .collect()
+  }
+
+  pub fn vertex_uvs(&self) -> Vec<Vec2> {
+    // https://comp.anu.edu.au/courses/comp4610/assets/notes/slides_week_7.pdf#page=14
+    // Equirectangular projection
+    self
+      .vertex_normals()
+      .into_iter()
+      .map(|normal| {
+        let longitude = f32::atan2(normal.x, normal.z);
+        let latitude = normal.y.asin();
+
+        let u = (longitude + f32::consts::PI) / (f32::consts::TAU);
+        let v = (latitude + f32::consts::FRAC_PI_2) / f32::consts::PI;
+
+        Vec2::new(u, v)
+      })
+      .collect()
+  }
+
+  pub fn into_builder(self) -> SphereBuilder {
+    SphereBuilder::new(self)
+  }
+}
+
+// TODO: optimise and cache normals
+
+pub struct SphereBuilder {
+  sphere: Sphere,
+  mesh_builder: MeshBuilder,
+}
+
+impl SphereBuilder {
+  pub fn new(sphere: Sphere) -> Self {
+    Self {
+      sphere,
+      mesh_builder: MeshBuilder::new(),
+    }
+  }
+
+  pub fn with_positions(mut self) -> Self {
+    self.mesh_builder = self.mesh_builder.positions(self.sphere.vertex_positions());
+
+    self
+  }
+
+  pub fn with_normals(mut self) -> Self {
+    self.mesh_builder = self.mesh_builder.normals(self.sphere.vertex_normals());
+
+    self
+  }
+
+  pub fn with_uvs(mut self) -> Self {
+    self.mesh_builder = self.mesh_builder.uvs(self.sphere.vertex_uvs());
+
+    self
+  }
+
+  pub fn build(self) -> MeshData {
+    self.mesh_builder.build()
+  }
+}
