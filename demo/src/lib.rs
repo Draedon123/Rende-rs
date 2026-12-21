@@ -57,7 +57,7 @@ fn initialise_scene(state: &mut State) {
   initialise_camera(&mut state.world);
 
   let cube_mesh = state.add_mesh(
-    primitives::Cube::new(1.0)
+    primitives::Cube::new(1.0, 10)
       .into_builder()
       .with_positions()
       .with_normals()
@@ -117,7 +117,7 @@ fn initialise_scene(state: &mut State) {
   state.world.spawn_batch(bobbing_cubes.into_iter());
 
   let floor = state.add_mesh(
-    Plane::new(10.0, 10.0, 10, 10, Vec3::Y)
+    Plane::new(10.0, 10.0, 10, 10, Vec3::Y, 0.0)
       .into_builder()
       .with_positions()
       .with_uvs()

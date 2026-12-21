@@ -10,10 +10,18 @@ pub struct Plane {
   resolution_u: u32,
   resolution_v: u32,
   normal: Vec3,
+  offset: f32,
 }
 
 impl Plane {
-  pub fn new(width: f32, height: f32, resolution_u: u32, resolution_v: u32, normal: Vec3) -> Self {
+  pub fn new(
+    width: f32,
+    height: f32,
+    resolution_u: u32,
+    resolution_v: u32,
+    normal: Vec3,
+    offset: f32,
+  ) -> Self {
     debug_assert!(
       normal.is_normalized(),
       "Plane::new: normal vector must be normalised"
@@ -25,6 +33,7 @@ impl Plane {
       resolution_u,
       resolution_v,
       normal,
+      offset,
     }
   }
 
@@ -33,7 +42,7 @@ impl Plane {
     let u = self.normal.yzx() * self.width;
     let v = self.normal.cross(u).normalize() * self.height;
 
-    let corner = -0.5 * (u + v);
+    let corner = self.offset * self.normal - 0.5 * (u + v);
 
     let du = u / self.resolution_u as f32;
     let dv = v / self.resolution_v as f32;
@@ -107,11 +116,11 @@ impl Plane {
   }
 
   pub fn vertex_normals(&self) -> Vec<Vec3> {
-    std::iter::repeat_n(
-      self.normal,
-      (6 * self.resolution_u * self.resolution_v) as usize,
-    )
-    .collect()
+    std::iter::repeat_n(self.normal, self.num_vertices()).collect()
+  }
+
+  pub fn num_vertices(&self) -> usize {
+    (6 * self.resolution_u * self.resolution_v) as usize
   }
 
   pub fn into_builder(self) -> PlaneBuilder {
