@@ -113,9 +113,7 @@ impl World {
   pub fn query_single<'a, Query: QueryData + 'a>(
     &'a mut self,
   ) -> Option<(Entity, Query::Item<'a>)> {
-    let components = &mut self.components;
-
-    Query::fetch(components, self.entities.as_slice()).next()
+    self.query::<Query>().next()
   }
 }
 
@@ -162,12 +160,11 @@ mod tests {
   #[test]
   fn insert_and_get_component() {
     let mut world = World::new();
-    let entity = world.spawn();
+
     let component_1 = TestComponentA(0);
     let component_2 = TestComponentA(1);
 
-    world.insert(&entity, component_1);
-    world.insert(&entity, component_2);
+    let entity = world.spawn_with((component_1, component_2));
 
     assert_eq!(world.get::<TestComponentA>(&entity), Some(&component_2));
   }
@@ -175,13 +172,12 @@ mod tests {
   #[test]
   fn spawn_and_despawn_entity() {
     let mut world = World::new();
-    let entity = world.spawn();
     let component = TestComponentA(0);
+    let entity = world.spawn_with(component);
 
-    world.insert(&entity, component);
     world.despawn(entity);
 
-    assert_eq!(None, world.get::<TestComponentA>(&entity));
+    assert_eq!(world.get::<TestComponentA>(&entity), None);
   }
 
   #[test]
@@ -219,50 +215,29 @@ mod tests {
     let mut world = World::new();
 
     world.spawn();
-    let entity_ab_1 = world.spawn();
-    let entity_ab_2 = world.spawn();
-    let entity_ac_1 = world.spawn();
-    let entity_ac_2 = world.spawn();
 
-    let mut component_a = TestComponentA(0);
-    let component_b = TestComponentB(1);
-    let component_c = TestComponentC(2);
+    let mut a = TestComponentA(0);
+    let b = TestComponentB(1);
+    let c = TestComponentC(2);
 
-    world.insert(&entity_ab_1, component_a);
-    world.insert(&entity_ab_1, component_b);
-    world.insert(&entity_ab_2, component_a);
-    world.insert(&entity_ab_2, component_b);
-
-    world.insert(&entity_ac_1, component_a);
-    world.insert(&entity_ac_1, component_c);
-    world.insert(&entity_ac_2, component_a);
-    world.insert(&entity_ac_2, component_c);
+    let entity_ab_1 = world.spawn_with((a, b));
+    let entity_ab_2 = world.spawn_with((a, b));
+    let entity_ac_1 = world.spawn_with((a, c));
+    let entity_ac_2 = world.spawn_with((a, c));
 
     {
       let mut query_ab = world.query::<(&mut TestComponentA, &TestComponentB)>();
 
-      assert_eq!(
-        query_ab.next(),
-        Some((entity_ab_1, (&mut component_a, &component_b)))
-      );
-      assert_eq!(
-        query_ab.next(),
-        Some((entity_ab_2, (&mut component_a, &component_b)))
-      );
+      assert_eq!(query_ab.next(), Some((entity_ab_1, (&mut a, &b))));
+      assert_eq!(query_ab.next(), Some((entity_ab_2, (&mut a, &b))));
       assert_eq!(query_ab.next(), None);
     }
 
     {
       let mut query_ac = world.query::<(&mut TestComponentA, &TestComponentC)>();
 
-      assert_eq!(
-        query_ac.next(),
-        Some((entity_ac_1, (&mut component_a, &component_c)))
-      );
-      assert_eq!(
-        query_ac.next(),
-        Some((entity_ac_2, (&mut component_a, &component_c)))
-      );
+      assert_eq!(query_ac.next(), Some((entity_ac_1, (&mut a, &c))));
+      assert_eq!(query_ac.next(), Some((entity_ac_2, (&mut a, &c))));
       assert_eq!(query_ac.next(), None);
     }
   }
@@ -271,14 +246,22 @@ mod tests {
   fn query_empty() {
     let mut world = World::new();
     assert_eq!(world.query::<&TestComponentA>().next(), None);
+    assert_eq!(world.query_single::<&TestComponentA>(), None);
 
     let entity = world.spawn();
     assert_eq!(world.query::<&TestComponentA>().next(), None);
+    assert_eq!(world.query_single::<&TestComponentA>(), None);
 
     world.insert(&entity, TestComponentB(0));
     assert_eq!(world.query::<&TestComponentA>().next(), None);
     assert_eq!(
       world.query::<(&TestComponentA, &TestComponentB)>().next(),
+      None
+    );
+
+    assert_eq!(world.query_single::<&TestComponentA>(), None);
+    assert_eq!(
+      world.query_single::<(&TestComponentA, &TestComponentB)>(),
       None
     );
   }
@@ -290,7 +273,9 @@ mod tests {
     let component = TestComponentA(0);
     world.spawn_with(component);
 
-    let mut duplicate_query = world.query::<(&TestComponentA, &TestComponentA)>();
-    assert_eq!(duplicate_query.next(), None);
+    assert_eq!(
+      world.query_single::<(&TestComponentA, &TestComponentA)>(),
+      None
+    );
   }
 }
