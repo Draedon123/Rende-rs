@@ -282,4 +282,15 @@ mod tests {
       None
     );
   }
+
+  #[test]
+  fn query_invalid() {
+    let mut world = World::new();
+
+    let component = TestComponentA(0);
+    world.spawn_with(component);
+
+    let mut duplicate_query = world.query::<(&TestComponentA, &TestComponentA)>();
+    assert_eq!(duplicate_query.next(), None);
+  }
 }

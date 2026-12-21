@@ -79,6 +79,7 @@ fn _impl_query_data(num_components: usize) -> proc_macro2::TokenStream {
         #(types.insert(#type_var_names);)*
 
         if types.len() != #num_components {
+          log::error!("Duplicate component types passed into query");
           return None;
         }
 
