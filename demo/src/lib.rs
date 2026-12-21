@@ -7,7 +7,10 @@ use rende_rs::{
   rendering::{
     TextureBuilder,
     materials::PbrMaterial,
-    meshes::{MeshRenderer, primitives},
+    meshes::{
+      MeshRenderer,
+      primitives::{self, Plane},
+    },
   },
   transforms::Transform,
 };
@@ -112,6 +115,21 @@ fn initialise_scene(state: &mut State) {
 
   state.world.spawn_batch(spinning_cubes.into_iter());
   state.world.spawn_batch(bobbing_cubes.into_iter());
+
+  let floor = state.add_mesh(
+    Plane::new(10.0, 10.0, 10, 10, Vec3::Y)
+      .into_builder()
+      .with_positions()
+      .with_uvs()
+      .with_normals()
+      .build(),
+  );
+
+  state.world.spawn_with(MeshRenderer::new(
+    floor,
+    pavement_material,
+    Transform::new_with_position(Vec3::new(0.0, -2.0, 0.0)),
+  ));
 }
 
 fn initialise_camera(world: &mut ecs::World) {
