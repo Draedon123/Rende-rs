@@ -1,10 +1,11 @@
 use std::cell::Cell;
 
 use glam::{Mat3, Mat4, Quat, Vec3};
+use rende_macros::Component;
 
 use crate::ecs::Component;
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, Component)]
 pub struct Transform {
   position: Vec3,
   rotation: Quat,
@@ -14,8 +15,6 @@ pub struct Transform {
   normal_matrix: Cell<Mat3>,
   dirty: Cell<bool>,
 }
-
-impl Component for Transform {}
 
 impl Transform {
   /// Creates a new [`Transform`] from a position, rotation, and scale. `rotation` must be

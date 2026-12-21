@@ -1,4 +1,5 @@
 use glam::{Mat3, Mat4};
+use rende_macros::Component;
 
 use crate::{
   asset_manager::{AssetHandle, MaterialHandle, MeshHandle},
@@ -6,6 +7,7 @@ use crate::{
   transforms::Transform,
 };
 
+#[derive(Component)]
 pub struct MeshRenderer {
   pub mesh_handle: AssetHandle<MeshHandle>,
   pub material: AssetHandle<MaterialHandle>,
@@ -44,5 +46,3 @@ impl MeshRenderer {
     self.transform.normal_matrix()
   }
 }
-
-impl Component for MeshRenderer {}

@@ -101,13 +101,14 @@ impl<'a, C: Component> Iterator for MultipleMutIter<'a, C> {
 
 #[cfg(test)]
 mod tests {
+  use rende_macros::Component;
+
   use crate::ecs::World;
 
   use super::*;
 
-  #[derive(Clone, PartialEq, Debug, Copy)]
+  #[derive(Clone, PartialEq, Debug, Copy, Component)]
   struct TestComponent(u32);
-  impl Component for TestComponent {}
 
   #[test]
   fn get_mut_multiple() {

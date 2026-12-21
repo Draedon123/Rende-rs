@@ -10,6 +10,7 @@ pub mod utils;
 
 pub use app_state::State;
 pub use buffer_allocator::BufferAllocator;
+pub use rende_macros::Component;
 
 mod app_state;
 mod buffer_allocator;

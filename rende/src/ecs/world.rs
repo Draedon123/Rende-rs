@@ -143,19 +143,18 @@ impl_bundle!(8);
 
 #[cfg(test)]
 mod tests {
+  use rende_macros::Component;
+
   use super::*;
 
-  #[derive(Clone, PartialEq, Debug, Copy)]
+  #[derive(Clone, PartialEq, Debug, Copy, Component)]
   struct TestComponentA(u32);
-  impl Component for TestComponentA {}
 
-  #[derive(Clone, PartialEq, Debug, Copy)]
+  #[derive(Clone, PartialEq, Debug, Copy, Component)]
   struct TestComponentB(u32);
-  impl Component for TestComponentB {}
 
-  #[derive(Clone, PartialEq, Debug, Copy)]
+  #[derive(Clone, PartialEq, Debug, Copy, Component)]
   struct TestComponentC(u32);
-  impl Component for TestComponentC {}
 
   #[test]
   fn insert_and_get_component() {

@@ -1,6 +1,6 @@
 use glam::{Quat, Vec3};
 use rende_rs::{
-  State,
+  Component, State,
   app::App,
   cameras::{Camera, Projection},
   ecs::{self, Component},
@@ -37,11 +37,11 @@ fn start() -> Result<(), wasm_bindgen::JsValue> {
   app.run_web()
 }
 
+#[derive(Component)]
 struct SpinningCube(Vec3, f32);
-impl Component for SpinningCube {}
 
+#[derive(Component)]
 struct BobbingCube(f32, f32);
-impl Component for BobbingCube {}
 
 pub fn configure_app(app: &mut App) {
   app

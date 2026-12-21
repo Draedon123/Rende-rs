@@ -1,13 +1,13 @@
 use glam::{Mat4, Vec3};
+use rende_macros::Component;
 
 use crate::{cameras::Projection, ecs::Component, transforms::Transform};
 
+#[derive(Component)]
 pub struct Camera {
   pub transform: Transform,
   pub projection: Projection,
 }
-
-impl Component for Camera {}
 
 impl Camera {
   pub fn new(transform: Transform, projection: Projection) -> Self {
