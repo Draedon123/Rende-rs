@@ -1,4 +1,4 @@
-use std::f32;
+use std::{cell::OnceCell, f32};
 
 use glam::{Vec2, Vec3};
 
@@ -7,11 +7,16 @@ use crate::rendering::meshes::{MeshBuilder, MeshData, primitives::Cube};
 pub struct Sphere {
   radius: f32,
   resolution: u32,
+  normals_cache: OnceCell<Vec<Vec3>>,
 }
 
 impl Sphere {
   pub fn new(radius: f32, resolution: u32) -> Self {
-    Self { radius, resolution }
+    Self {
+      radius,
+      resolution,
+      normals_cache: OnceCell::new(),
+    }
   }
 
   fn cube(&self) -> Cube {
@@ -27,6 +32,13 @@ impl Sphere {
   }
 
   pub fn vertex_normals(&self) -> Vec<Vec3> {
+    self
+      .normals_cache
+      .get_or_init(|| self.calculate_vertex_normals())
+      .clone()
+  }
+
+  fn calculate_vertex_normals(&self) -> Vec<Vec3> {
     self
       .cube()
       .vertex_positions()
@@ -48,9 +60,8 @@ impl Sphere {
       .collect()
   }
 
-  pub fn vertex_uvs(&self) -> Vec<Vec2> {
+  pub fn vertex_uvs_equirectangular(&self) -> Vec<Vec2> {
     // https://comp.anu.edu.au/courses/comp4610/assets/notes/slides_week_7.pdf#page=14
-    // Equirectangular projection
     self
       .vertex_normals()
       .into_iter()
@@ -70,8 +81,6 @@ impl Sphere {
     SphereBuilder::new(self)
   }
 }
-
-// TODO: optimise and cache normals
 
 pub struct SphereBuilder {
   sphere: Sphere,
@@ -98,8 +107,10 @@ impl SphereBuilder {
     self
   }
 
-  pub fn with_uvs(mut self) -> Self {
-    self.mesh_builder = self.mesh_builder.uvs(self.sphere.vertex_uvs());
+  pub fn with_uvs_equirectangular(mut self) -> Self {
+    self.mesh_builder = self
+      .mesh_builder
+      .uvs(self.sphere.vertex_uvs_equirectangular());
 
     self
   }

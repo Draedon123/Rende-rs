@@ -70,7 +70,7 @@ fn initialise_scene(state: &mut State) {
       .into_builder()
       .with_positions()
       .with_normals()
-      .with_uvs()
+      .with_uvs_equirectangular()
       .build(),
   );
 
