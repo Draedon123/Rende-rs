@@ -227,22 +227,22 @@ impl SamplerManager {
     device: &wgpu::Device,
     descriptor: SamplerDescriptorNoLabel,
   ) -> anyhow::Result<(&wgpu::Sampler, AssetHandle<SamplerHandle>)> {
-    // TODO: clean up
     if self.samplers.contains_key(&descriptor) {
-      return Ok((
-        self.samplers.get(&descriptor).unwrap(),
-        self.sampler_handles.get(&descriptor).cloned().unwrap(),
-      ));
+      let sampler = self.samplers.get(&descriptor).unwrap();
+      let handle = self.sampler_handles.get(&descriptor).cloned().unwrap();
+
+      return Ok((sampler, handle));
     };
 
     let sampler = Self::create(label, device, descriptor)?;
-
     let handle = self.descriptors.add(descriptor);
 
     self.samplers.insert(descriptor, sampler);
     self.sampler_handles.insert(descriptor, handle);
 
-    Ok((self.samplers.get(&descriptor).unwrap(), handle))
+    let sampler = self.samplers.get(&descriptor).unwrap();
+
+    Ok((sampler, handle))
   }
 
   fn create(
