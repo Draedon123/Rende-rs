@@ -273,7 +273,6 @@ impl State {
       Self::create_depth_buffer(&self.device, self.config.width, self.config.height);
   }
 
-  // TODO: don't return delta time
   pub fn update(&mut self, event_loop: &winit::event_loop::ActiveEventLoop) -> f32 {
     let camera = self.world.query_single::<&mut cameras::Camera>();
     let now = web_time::Instant::now();
@@ -281,7 +280,7 @@ impl State {
 
     if let Some((_, camera)) = camera {
       #[allow(irrefutable_let_patterns)]
-      if let cameras::Projection::Perspective { aspect_ratio, .. } = &mut camera.projection {
+      if let cameras::Projection::Perspective { aspect_ratio, .. } = camera.projection_mut() {
         *aspect_ratio = self.config.width as f32 / self.config.height as f32;
 
         let queue = self.device.queue();
@@ -297,13 +296,13 @@ impl State {
       }
 
       let speed: f32 = 5.0 * dt_s;
-      let forward = camera.transform.forward();
+      let forward = camera.transform().forward();
       if self.keyboard_manager.pressed(&KeyCode::KeyW)
         || self.keyboard_manager.pressed(&KeyCode::ArrowUp)
       {
         let delta = speed * forward;
 
-        camera.transform.translate(delta);
+        camera.transform_mut().translate(delta);
       }
 
       if self.keyboard_manager.pressed(&KeyCode::KeyS)
@@ -311,7 +310,7 @@ impl State {
       {
         let delta = -speed * forward;
 
-        camera.transform.translate(delta);
+        camera.transform_mut().translate(delta);
       }
 
       if self.keyboard_manager.pressed(&KeyCode::KeyD)
@@ -319,7 +318,7 @@ impl State {
       {
         let delta = -speed * forward.cross(Vec3::Y).normalize();
 
-        camera.transform.translate(delta);
+        camera.transform_mut().translate(delta);
       }
 
       if self.keyboard_manager.pressed(&KeyCode::KeyA)
@@ -327,19 +326,19 @@ impl State {
       {
         let delta = speed * forward.cross(Vec3::Y).normalize();
 
-        camera.transform.translate(delta);
+        camera.transform_mut().translate(delta);
       }
 
       if self.keyboard_manager.pressed(&KeyCode::Space) {
         let delta = speed * Vec3::Y;
 
-        camera.transform.translate(delta);
+        camera.transform_mut().translate(delta);
       }
 
       if self.keyboard_manager.pressed(&KeyCode::ShiftLeft) {
         let delta = -speed * Vec3::Y;
 
-        camera.transform.translate(delta);
+        camera.transform_mut().translate(delta);
       }
 
       camera.look_at(Vec3::ZERO);

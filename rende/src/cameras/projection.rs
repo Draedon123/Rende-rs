@@ -10,8 +10,7 @@ pub enum Projection {
 }
 
 impl Projection {
-  pub fn projection_matrix(&self) -> glam::Mat4 {
-    // TODO: cache
+  pub fn calculate_projection_matrix(&self) -> glam::Mat4 {
     match self {
       Self::Perspective {
         vertical_fov_deg,
