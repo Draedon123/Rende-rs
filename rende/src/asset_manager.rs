@@ -109,9 +109,26 @@ impl AssetManager {
     self.meshes.remove(handle);
   }
 
-  // TODO: some check/warning about materials using destroyed/missing textures
   pub fn destroy_texture(&mut self, handle: &AssetHandle<TextureHandle>) {
-    self.textures.remove(handle);
+    let texture = self.textures.remove(handle);
+
+    #[cfg(debug_assertions)]
+    if texture.is_some() {
+      self
+        .materials
+        .iter()
+        .for_each(|(material_handle, material)| {
+          material.textures_used().iter().for_each(|texture_handle| {
+            if texture_handle == handle {
+              log::warn!(
+                "Material \"{:?}\" had one of its textures, \"{:?}\", destroyed",
+                material_handle,
+                texture_handle
+              );
+            }
+          });
+        });
+    }
   }
 }
 
@@ -143,8 +160,12 @@ impl<K: Hash + Eq + Copy, V> AssetManagerSingle<K, V> {
     self.items.get(handle)
   }
 
-  pub fn remove(&mut self, handle: &AssetHandle<K>) {
-    self.items.remove(handle);
+  pub fn remove(&mut self, handle: &AssetHandle<K>) -> Option<V> {
+    self.items.remove(handle)
+  }
+
+  pub fn iter(&self) -> hashbrown::hash_map::Iter<'_, AssetHandle<K>, V> {
+    self.items.iter()
   }
 }
 

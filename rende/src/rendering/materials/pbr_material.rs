@@ -87,6 +87,11 @@ impl Material for PbrMaterial {
   fn bind_group_id(&self) -> BindGroupLayoutId {
     BindGroupLayoutId("Rende_PBR_Material")
   }
+
+  #[cfg(debug_assertions)]
+  fn textures_used(&self) -> Vec<AssetHandle<TextureHandle>> {
+    vec![self.diffuse_texture]
+  }
 }
 
 impl PbrMaterial {
