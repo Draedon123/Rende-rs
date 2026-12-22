@@ -123,9 +123,8 @@ impl VertexLayoutBuilder {
     self.next_offset += format.size();
   }
 
-  pub fn into_vertex_layout(self) -> VertexLayout {
-    // TODO: validate
-    VertexLayout::new(self.attributes).unwrap()
+  pub fn into_vertex_layout(self) -> Result<VertexLayout, String> {
+    VertexLayout::new(self.attributes)
   }
 }
 

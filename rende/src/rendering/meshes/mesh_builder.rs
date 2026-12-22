@@ -58,19 +58,24 @@ impl MeshBuilder {
     let positions = self.positions.unwrap();
     let num_vertices = positions.len();
 
+    let mut bytes_per_vertex = VertexFormat::Float32x3.size();
     // TODO: allow any format
     vertex_layout_builder.position(VertexFormat::Float32x3);
 
     if self.normals.is_some() {
+      bytes_per_vertex += VertexFormat::Float32x3.size();
       vertex_layout_builder.normal(VertexFormat::Float32x3);
     }
 
     if self.uvs.is_some() {
+      bytes_per_vertex += VertexFormat::Float32x2.size();
       vertex_layout_builder.uv(VertexFormat::Float32x2);
     }
 
-    let vertex_layout = vertex_layout_builder.into_vertex_layout();
-    let mut vertex_data = Vec::<u8>::new();
+    let vertex_layout = vertex_layout_builder
+      .into_vertex_layout()
+      .expect("Constructed vertex layout should be valid");
+    let mut vertex_data = Vec::<u8>::with_capacity(num_vertices * bytes_per_vertex as usize);
 
     for i in 0..num_vertices {
       // TODO: validation/bounds checking
