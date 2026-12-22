@@ -7,10 +7,14 @@ pub struct GpuBuffer {
 }
 
 impl GpuBuffer {
-  pub fn new(device: &wgpu::Device, size: u64, usage: wgpu::BufferUsages) -> Self {
+  pub fn new(
+    label: Option<&str>,
+    device: &wgpu::Device,
+    size: u64,
+    usage: wgpu::BufferUsages,
+  ) -> Self {
     let buffer = device.create_buffer(&wgpu::BufferDescriptor {
-      // TODO: labels
-      label: None,
+      label,
       size,
       usage,
       mapped_at_creation: false,
@@ -23,10 +27,14 @@ impl GpuBuffer {
     }
   }
 
-  pub fn with_data(device: &wgpu::Device, data: &[u8], usage: wgpu::BufferUsages) -> Self {
+  pub fn with_data(
+    label: Option<&str>,
+    device: &wgpu::Device,
+    data: &[u8],
+    usage: wgpu::BufferUsages,
+  ) -> Self {
     let buffer = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
-      // TODO: labels
-      label: None,
+      label,
       contents: data,
       usage,
     });

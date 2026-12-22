@@ -18,22 +18,24 @@ impl BufferAllocator {
 
   pub fn create_empty(
     &mut self,
+    label: Option<&str>,
     device: &wgpu::Device,
     size: u64,
     usage: BufferUsages,
   ) -> BufferHandle {
-    let buffer = GpuBuffer::new(device, size, usage);
+    let buffer = GpuBuffer::new(label, device, size, usage);
 
     self.register_buffer(buffer)
   }
 
   pub fn create_with_data(
     &mut self,
+    label: Option<&str>,
     device: &wgpu::Device,
     data: &[u8],
     usage: BufferUsages,
   ) -> BufferHandle {
-    let buffer = GpuBuffer::with_data(device, data, usage);
+    let buffer = GpuBuffer::with_data(label, device, data, usage);
 
     self.register_buffer(buffer)
   }

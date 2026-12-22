@@ -38,11 +38,12 @@ impl AssetManager {
 
   pub fn add_mesh(
     &mut self,
+    label: Option<&str>,
     mesh: MeshData,
     device: &wgpu::Device,
     buffer_allocator: &mut BufferAllocator,
   ) -> AssetHandle<MeshHandle> {
-    let gpu_mesh = GpuMesh::new(mesh, device, buffer_allocator);
+    let gpu_mesh = GpuMesh::new(label, mesh, device, buffer_allocator);
     self.meshes.add(gpu_mesh)
   }
 

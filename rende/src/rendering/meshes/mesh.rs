@@ -16,12 +16,17 @@ pub struct GpuMesh {
 
 impl GpuMesh {
   pub fn new(
+    label: Option<&str>,
     data: MeshData,
     device: &wgpu::Device,
     buffer_allocator: &mut BufferAllocator,
   ) -> Self {
-    let buffer_handle =
-      buffer_allocator.create_with_data(device, &data.vertex_data, wgpu::BufferUsages::VERTEX);
+    let buffer_handle = buffer_allocator.create_with_data(
+      label,
+      device,
+      &data.vertex_data,
+      wgpu::BufferUsages::VERTEX,
+    );
 
     Self {
       data,

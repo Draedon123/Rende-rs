@@ -110,6 +110,7 @@ impl State {
     let world = World::new();
 
     let camera_buffer = buffer_allocator.create_empty(
+      Some("Camera Buffer"),
       &device,
       16 * 4,
       wgpu::BufferUsages::COPY_DST | wgpu::BufferUsages::UNIFORM,
@@ -123,6 +124,7 @@ impl State {
     // TODO: dynamically expanding buffers/swapping between multiple buffers
     let max_objects: u64 = device.limits().max_uniform_buffer_binding_size / matrices_buffer_stride;
     let matrices_buffer = buffer_allocator.create_empty(
+      Some("Matrices Buffer"),
       &device,
       max_objects * matrices_buffer_stride,
       wgpu::BufferUsages::COPY_DST | wgpu::BufferUsages::UNIFORM,
@@ -218,10 +220,10 @@ impl State {
     })
   }
 
-  pub fn add_mesh(&mut self, mesh: MeshData) -> AssetHandle<MeshHandle> {
+  pub fn add_mesh(&mut self, label: Option<&str>, mesh: MeshData) -> AssetHandle<MeshHandle> {
     self
       .asset_manager
-      .add_mesh(mesh, &self.device, &mut self.buffer_allocator)
+      .add_mesh(label, mesh, &self.device, &mut self.buffer_allocator)
   }
 
   pub fn add_unbuilt_texture(
