@@ -1,46 +1,77 @@
+use wgpu::VertexFormat;
+
+#[derive(Clone, Hash, PartialEq, Eq)]
 pub struct VertexLayout {
-  // TODO: hashmap?
-  attributes: Vec<VertexAttribute>,
+  attributes: Vec<wgpu::VertexAttribute>,
+  semantics: Vec<AttributeSemantic>,
   stride: u64,
 }
 
 impl VertexLayout {
   // TODO: enum errors
   fn new(mut attributes: Vec<VertexAttribute>) -> Result<Self, String> {
+    if attributes.is_empty() {
+      return Ok(Self {
+        attributes: Vec::new(),
+        semantics: Vec::new(),
+        stride: 0,
+      });
+    };
+
     Self::validate(&attributes)?;
 
     attributes.sort_by_key(|attribute| attribute.location);
 
-    let largest_alignment = attributes
-      .iter()
-      .fold(0u64, |max, current| max.max(current.format.alignment()));
-    let last_location = attributes.last().unwrap().location;
+    let last_attribute = attributes.last().unwrap();
 
-    let stride = (last_location as u64).next_multiple_of(largest_alignment);
+    let stride = last_attribute.offset + last_attribute.format.size();
 
-    Ok(Self { attributes, stride })
+    let (semantics, attributes): (Vec<_>, Vec<_>) = attributes
+      .into_iter()
+      .map(|attribute| (attribute.semantic, wgpu::VertexAttribute::from(attribute)))
+      .unzip();
+
+    Ok(Self {
+      attributes,
+      semantics,
+      stride,
+    })
   }
 
   pub fn stride(&self) -> u64 {
     self.stride
   }
 
-  pub fn attribute(&self, semantic: &AttributeSemantic) -> Option<&VertexAttribute> {
+  pub fn attribute(&self, semantic: &AttributeSemantic) -> Option<&wgpu::VertexAttribute> {
     self
-      .attributes
+      .semantics
       .iter()
-      .find(|attribute| attribute.semantic == *semantic)
+      .position(|s| s == semantic)
+      .and_then(|index| self.attributes.get(index))
   }
 
   pub fn has_attribute(&self, semantic: &AttributeSemantic) -> bool {
     self.attribute(semantic).is_some()
   }
 
-  /// Returns a slice of the attributes, sorted by location
-  pub fn attributes(&self) -> &[VertexAttribute] {
+  /// Returns a slice of the vertex attributes, sorted by location
+  pub fn attributes(&self) -> &[wgpu::VertexAttribute] {
     &self.attributes
   }
 
+  pub fn as_wgpu_layout(&self) -> Option<wgpu::VertexBufferLayout<'_>> {
+    if self.attributes.is_empty() {
+      None
+    } else {
+      Some(wgpu::VertexBufferLayout {
+        attributes: self.attributes(),
+        array_stride: self.stride,
+        step_mode: wgpu::VertexStepMode::Vertex,
+      })
+    }
+  }
+
+  // TODO
   fn validate(_attributes: &[VertexAttribute]) -> Result<(), String> {
     Ok(())
   }
@@ -74,9 +105,13 @@ impl VertexLayoutBuilder {
     self
   }
 
-  pub fn add_attribute(&mut self, format: VertexFormat, semantic: AttributeSemantic) {
-    self.next_offset = self.next_offset.next_multiple_of(format.alignment());
+  pub fn uv(&mut self, format: VertexFormat) -> &mut Self {
+    self.add_attribute(format, AttributeSemantic::UV);
 
+    self
+  }
+
+  pub fn add_attribute(&mut self, format: VertexFormat, semantic: AttributeSemantic) {
     self.attributes.push(VertexAttribute {
       semantic,
       format,
@@ -94,7 +129,17 @@ impl VertexLayoutBuilder {
   }
 }
 
-#[derive(Clone, Copy, PartialEq, Debug, Hash)]
+impl From<VertexAttribute> for wgpu::VertexAttribute {
+  fn from(value: VertexAttribute) -> Self {
+    wgpu::VertexAttribute {
+      shader_location: value.location,
+      format: value.format,
+      offset: value.offset,
+    }
+  }
+}
+
+#[derive(Clone, Copy, Hash, PartialEq, Eq, Debug)]
 pub struct VertexAttribute {
   pub(crate) semantic: AttributeSemantic,
   pub(crate) format: VertexFormat,
@@ -102,52 +147,9 @@ pub struct VertexAttribute {
   pub(crate) location: u32,
 }
 
-#[derive(Clone, Copy, PartialEq, Debug, Hash)]
+#[derive(Clone, Copy, Hash, PartialEq, Eq, Debug)]
 pub enum AttributeSemantic {
   Position,
   Normal,
-}
-
-// TODO: support every format
-#[derive(Clone, Copy, PartialEq, Debug, Hash)]
-pub enum VertexFormat {
-  Float32,
-  Float32x2,
-  Float32x3,
-  Float32x4,
-
-  Uint32,
-  Uint32x2,
-  Uint32x3,
-  Uint32x4,
-
-  Sint32,
-  Sint32x2,
-  Sint32x3,
-  Sint32x4,
-
-  Unorm8x4,
-  Snorm8x4,
-}
-
-impl VertexFormat {
-  pub fn size(&self) -> u64 {
-    match self {
-      Self::Uint32 | Self::Sint32 | Self::Float32 => 4,
-      Self::Uint32x2 | Self::Sint32x2 | Self::Float32x2 => 8,
-      Self::Uint32x3 | Self::Sint32x3 | Self::Float32x3 => 12,
-      Self::Uint32x4 | Self::Sint32x4 | Self::Float32x4 => 16,
-      Self::Unorm8x4 | Self::Snorm8x4 => 4,
-    }
-  }
-
-  pub fn alignment(&self) -> u64 {
-    match self {
-      Self::Uint32 | Self::Sint32 | Self::Float32 => 4,
-      Self::Uint32x2 | Self::Sint32x2 | Self::Float32x2 => 8,
-      Self::Uint32x3 | Self::Sint32x3 | Self::Float32x3 => 16,
-      Self::Uint32x4 | Self::Sint32x4 | Self::Float32x4 => 16,
-      Self::Unorm8x4 | Self::Snorm8x4 => 4,
-    }
-  }
+  UV,
 }

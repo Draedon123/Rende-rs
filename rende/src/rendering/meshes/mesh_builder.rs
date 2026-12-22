@@ -1,9 +1,7 @@
 use glam::{Vec2, Vec3};
+use wgpu::VertexFormat;
 
-use crate::rendering::meshes::{
-  MeshData,
-  vertex::{VertexFormat, VertexLayoutBuilder},
-};
+use crate::rendering::meshes::{MeshData, vertex::VertexLayoutBuilder};
 
 #[derive(Default)]
 pub struct MeshBuilder {
@@ -65,6 +63,10 @@ impl MeshBuilder {
 
     if self.normals.is_some() {
       vertex_layout_builder.normal(VertexFormat::Float32x3);
+    }
+
+    if self.uvs.is_some() {
+      vertex_layout_builder.uv(VertexFormat::Float32x2);
     }
 
     let vertex_layout = vertex_layout_builder.into_vertex_layout();

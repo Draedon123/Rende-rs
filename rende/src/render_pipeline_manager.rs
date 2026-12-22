@@ -1,7 +1,10 @@
 use hashbrown::hash_map::Entry;
 use naga::FastHashMap;
 
-use crate::{asset_manager::AssetManager, rendering::materials::Material};
+use crate::{
+  asset_manager::AssetManager,
+  rendering::{materials::Material, meshes::vertex::VertexLayout},
+};
 
 pub struct RenderPipelineManager {
   pipelines: FastHashMap<RenderPipelineConfig, wgpu::RenderPipeline>,
@@ -20,23 +23,28 @@ impl RenderPipelineManager {
     }
   }
 
-  pub fn pipeline_config(material: &dyn Material) -> anyhow::Result<RenderPipelineConfig> {
+  pub fn pipeline_config(
+    vertex_layout: VertexLayout,
+    material: &dyn Material,
+  ) -> anyhow::Result<RenderPipelineConfig> {
     let shader_id = material.shader_id();
     let bind_group_id = material.bind_group_id();
 
     Ok(RenderPipelineConfig {
       shader: shader_id,
       bind_group_layout: bind_group_id,
+      vertex_layout,
     })
   }
 
   pub fn get_or_create_from_material(
     &mut self,
     material: &dyn Material,
+    vertex_layout: VertexLayout,
     device: &wgpu::Device,
     asset_manager: &AssetManager,
   ) -> anyhow::Result<(&wgpu::RenderPipeline, &wgpu::BindGroup)> {
-    let config = Self::pipeline_config(material)?;
+    let config = Self::pipeline_config(vertex_layout, material)?;
 
     let shader_entry = self.shaders.entry(config.shader);
     if let Entry::Vacant(entry) = shader_entry {
@@ -64,7 +72,7 @@ impl RenderPipelineManager {
     if !self.pipelines.contains_key(&config) {
       let pipeline = self.create(device, &config)?;
 
-      self.pipelines.insert(config, pipeline);
+      self.pipelines.insert(config.clone(), pipeline);
     }
 
     let pipeline = self.pipelines.get(&config).unwrap();
@@ -133,28 +141,7 @@ impl RenderPipelineManager {
           module: shader,
           entry_point: Some("vs_main"),
           compilation_options: wgpu::PipelineCompilationOptions::default(),
-          buffers: &[Some(wgpu::VertexBufferLayout {
-            // TODO: use custom-built VertexBufferLayout struct to populate this
-            attributes: &[
-              wgpu::VertexAttribute {
-                format: wgpu::VertexFormat::Float32x3,
-                offset: 0,
-                shader_location: 0,
-              },
-              wgpu::VertexAttribute {
-                format: wgpu::VertexFormat::Float32x3,
-                offset: size_of::<f32>() as u64 * 3,
-                shader_location: 1,
-              },
-              wgpu::VertexAttribute {
-                format: wgpu::VertexFormat::Float32x2,
-                offset: size_of::<f32>() as u64 * 6,
-                shader_location: 2,
-              },
-            ],
-            array_stride: size_of::<f32>() as u64 * 8,
-            step_mode: wgpu::VertexStepMode::Vertex,
-          })],
+          buffers: &[config.vertex_layout.as_wgpu_layout()],
         },
         fragment: Some(wgpu::FragmentState {
           module: shader,
@@ -194,10 +181,11 @@ impl RenderPipelineManager {
   }
 }
 
-#[derive(Clone, Copy, Hash, PartialEq, Eq)]
+#[derive(Clone, Hash, PartialEq, Eq)]
 pub struct RenderPipelineConfig {
   shader: ShaderId,
   bind_group_layout: BindGroupLayoutId,
+  vertex_layout: VertexLayout,
 }
 
 #[derive(Clone, Copy, Debug, Hash, PartialEq, Eq)]

@@ -426,17 +426,26 @@ impl State {
         continue;
       };
 
-      let (render_pipeline, bind_group) = match self
-        .render_pipeline_manager
-        .get_or_create_from_material(material, &self.device, &self.asset_manager)
-      {
-        Ok(data) => data,
-        Err(error) => {
-          // TODO: say which mesh failed to render
-          log::error!("Failed to get render pipeline and bind groups: {error}");
-          continue;
-        }
+      let Some(mesh) = self.asset_manager.get_mesh(&mesh_renderer.mesh_handle) else {
+        log::error!("Mesh not found: {:?}", mesh_renderer.mesh_handle);
+        continue;
       };
+
+      let (render_pipeline, bind_group) =
+        match self.render_pipeline_manager.get_or_create_from_material(
+          material,
+          // TODO: don't clone every time
+          mesh.data.vertex_layout.clone(),
+          &self.device,
+          &self.asset_manager,
+        ) {
+          Ok(data) => data,
+          Err(error) => {
+            // TODO: say which mesh failed to render
+            log::error!("Failed to get render pipeline and bind groups: {error}");
+            continue;
+          }
+        };
 
       render_pass.set_pipeline(render_pipeline);
 
