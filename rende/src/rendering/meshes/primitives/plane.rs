@@ -2,8 +2,6 @@ use glam::{Vec2, Vec3, Vec3Swizzles};
 
 use crate::rendering::meshes::{MeshBuilder, MeshData};
 
-// TODO: double sided textures
-
 pub struct Plane {
   width: f32,
   height: f32,

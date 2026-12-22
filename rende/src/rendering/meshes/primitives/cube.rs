@@ -79,7 +79,6 @@ impl Cube {
   }
 }
 
-// TODO: turn into derive macro?
 pub struct CubeBuilder {
   cube: Cube,
   mesh_builder: MeshBuilder,

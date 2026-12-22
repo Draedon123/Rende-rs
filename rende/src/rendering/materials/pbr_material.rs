@@ -130,7 +130,7 @@ impl PbrMaterialBuilder {
     let diffuse_texture = self.diffuse_texture.ok_or(anyhow!(
       "PbrMaterialBuilder::build: missing diffuse texture"
     ))?;
-    // TODO: default sampler
+
     let diffuse_sampler = self.diffuse_sampler;
 
     Ok(PbrMaterial {
