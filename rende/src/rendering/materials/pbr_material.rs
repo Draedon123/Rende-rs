@@ -3,7 +3,7 @@ use anyhow::anyhow;
 use crate::{
   asset_manager::{AssetHandle, AssetManager, SamplerHandle, TextureHandle},
   render_pipeline_manager::{BindGroupLayoutId, ShaderId},
-  rendering::{Shader, materials::Material},
+  rendering::materials::{Material, shaders::Shader},
 };
 
 #[derive(Clone, Copy, Debug)]

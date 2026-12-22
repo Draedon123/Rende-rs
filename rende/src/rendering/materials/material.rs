@@ -1,7 +1,7 @@
 use crate::{
   asset_manager::AssetManager,
   render_pipeline_manager::{BindGroupLayoutId, ShaderId},
-  rendering::Shader,
+  rendering::materials::shaders::Shader,
 };
 
 pub trait Material: 'static {
