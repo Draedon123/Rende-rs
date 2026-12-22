@@ -9,6 +9,7 @@ use crate::{
 
 #[derive(Component)]
 pub struct MeshRenderer {
+  pub label: Option<String>,
   pub mesh_handle: AssetHandle<MeshHandle>,
   pub material: AssetHandle<MaterialHandle>,
   pub transform: Transform,
@@ -16,26 +17,17 @@ pub struct MeshRenderer {
 
 impl MeshRenderer {
   pub fn new(
+    label: Option<String>,
     mesh_handle: AssetHandle<MeshHandle>,
     material: AssetHandle<MaterialHandle>,
     transform: Transform,
   ) -> Self {
     Self {
+      label,
       mesh_handle,
       material,
       transform,
     }
-  }
-
-  pub fn new_n(
-    mesh_handle: AssetHandle<MeshHandle>,
-    materials: impl Iterator<Item = AssetHandle<MaterialHandle>>,
-    transforms: impl Iterator<Item = Transform>,
-  ) -> Vec<Self> {
-    transforms
-      .zip(materials)
-      .map(|(transform, material)| Self::new(mesh_handle, material, transform))
-      .collect()
   }
 
   pub fn model_matrix(&self) -> Mat4 {

@@ -421,30 +421,41 @@ impl State {
 
     for (i, (_, mesh_renderer)) in meshes.enumerate() {
       let Some(material) = self.asset_manager.get_material(&mesh_renderer.material) else {
-        log::error!("Material not found: {:?}", mesh_renderer.material);
+        log::error!(
+          "Material \"{:?}\" not found for mesh renderer with label \"{:?}\"",
+          mesh_renderer.material,
+          mesh_renderer.label
+        );
         continue;
       };
 
       let Some(mesh) = self.asset_manager.get_mesh(&mesh_renderer.mesh_handle) else {
-        log::error!("Mesh not found: {:?}", mesh_renderer.mesh_handle);
+        log::error!(
+          "Mesh \"{:?}\" not found for mesh renderer with label \"{:?}\"",
+          mesh_renderer.mesh_handle,
+          mesh_renderer.label
+        );
         continue;
       };
 
-      let (render_pipeline, bind_group) =
-        match self.render_pipeline_manager.get_or_create_from_material(
+      let (render_pipeline, bind_group) = match self
+        .render_pipeline_manager
+        .get_or_create_from_material(
           material,
           // TODO: don't clone every time
           mesh.data.vertex_layout.clone(),
           &self.device,
           &self.asset_manager,
         ) {
-          Ok(data) => data,
-          Err(error) => {
-            // TODO: say which mesh failed to render
-            log::error!("Failed to get render pipeline and bind groups: {error}");
-            continue;
-          }
-        };
+        Ok(data) => data,
+        Err(error) => {
+          log::error!(
+            "Error while rendering mesh renderer with label \"{:?}\": Failed to get render pipeline and bind groups: {error}",
+            mesh_renderer.label
+          );
+          continue;
+        }
+      };
 
       render_pass.set_pipeline(render_pipeline);
 

@@ -88,6 +88,7 @@ fn initialise_scene(state: &mut State) {
     (
       SpinningCube(Vec3::ONE.normalize(), 1.0),
       MeshRenderer::new(
+        Some(String::from("Spinning Cube 1")),
         cube_mesh,
         pavement_material,
         Transform::new_with_position(Vec3::new(-1.5, 0.0, -1.5)),
@@ -96,6 +97,7 @@ fn initialise_scene(state: &mut State) {
     (
       SpinningCube(Vec3::new(-0.1, -0.2, -0.3).normalize(), 1.5),
       MeshRenderer::new(
+        Some(String::from("Spinning Cube 2")),
         cube_mesh,
         pavement_material,
         Transform::new_with_position(Vec3::new(1.5, 0.0, 1.5)),
@@ -107,6 +109,7 @@ fn initialise_scene(state: &mut State) {
     (
       BobbingSphere(1.0, 0.0),
       MeshRenderer::new(
+        Some(String::from("Bobbing Sphere 1")),
         sphere_mesh,
         pavement_material,
         Transform::new_with_position(Vec3::new(-1.5, 0.0, 1.5)),
@@ -115,6 +118,7 @@ fn initialise_scene(state: &mut State) {
     (
       BobbingSphere(1.5, 0.0),
       MeshRenderer::new(
+        Some(String::from("Bobbing Sphere 2")),
         sphere_mesh,
         pavement_material,
         Transform::new_with_position(Vec3::new(1.5, 0.0, -1.5)),
@@ -135,6 +139,7 @@ fn initialise_scene(state: &mut State) {
   );
 
   state.world.spawn_with(MeshRenderer::new(
+    Some(String::from("Floor Plane")),
     floor,
     pavement_material,
     Transform::new_with_position(Vec3::new(0.0, -2.0, 0.0)),
