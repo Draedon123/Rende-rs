@@ -61,7 +61,7 @@ impl World {
       component_list.remove(&entity);
     }
 
-    let index = entity.id;
+    let index: usize = entity.id().into();
     self.entities.remove(index);
   }
 
@@ -188,8 +188,9 @@ mod tests {
     world.spawn();
 
     let entity = world.spawn();
+    let entity_id: usize = entity.id().into();
 
-    assert_eq!(entity.id, 3);
+    assert_eq!(entity_id, 3);
   }
 
   #[test]

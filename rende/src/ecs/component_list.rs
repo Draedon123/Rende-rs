@@ -19,7 +19,7 @@ pub struct ComponentList<C: Component> {
 
 impl<C: Component> TypeErasedComponentList for ComponentList<C> {
   fn remove(&mut self, entity: &Entity) {
-    let index = entity.id;
+    let index: usize = entity.id().into();
 
     self.components.remove(index);
   }
@@ -41,19 +41,19 @@ impl<C: Component> ComponentList<C> {
   }
 
   pub fn add(&mut self, entity: &Entity, component: C) {
-    let index = entity.id;
+    let index: usize = entity.id().into();
 
     self.components.insert(index, component);
   }
 
   pub fn get(&self, entity: &Entity) -> Option<&C> {
-    let index = entity.id;
+    let index: usize = entity.id().into();
 
     self.components.get(index)
   }
 
   pub fn get_mut(&mut self, entity: &Entity) -> Option<&mut C> {
-    let index = entity.id;
+    let index: usize = entity.id().into();
 
     self.components.get_mut(index)
   }
