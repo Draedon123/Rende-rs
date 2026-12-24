@@ -2,7 +2,7 @@ use std::{cell::OnceCell, f32};
 
 use glam::{Vec2, Vec3};
 
-use crate::rendering::meshes::{MeshBuilder, MeshData, primitives::Cube};
+use crate::rendering::meshes::{MeshBuilder, MeshData, mesh::IndexData, primitives::Cube};
 
 pub struct Sphere {
   radius: f32,
@@ -77,6 +77,10 @@ impl Sphere {
       .collect()
   }
 
+  pub fn indices(&self) -> IndexData {
+    self.cube().indices()
+  }
+
   pub fn into_builder(self) -> SphereBuilder {
     SphereBuilder::new(self)
   }
@@ -142,6 +146,10 @@ impl SphereBuilder {
 
     if self.normals {
       mesh_builder = mesh_builder.normals(self.sphere.vertex_normals(self.indexed));
+    }
+
+    if self.indexed {
+      mesh_builder = mesh_builder.indices(self.sphere.indices());
     }
 
     mesh_builder.build().expect("Built plane should be valid")

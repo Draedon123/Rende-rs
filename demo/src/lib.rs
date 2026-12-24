@@ -74,6 +74,7 @@ fn initialise_scene(state: &mut State) {
       .with_positions()
       .with_normals()
       .with_uvs_equirectangular()
+      .with_indexed_vertices()
       .build(),
   );
 
