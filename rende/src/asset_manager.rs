@@ -111,6 +111,7 @@ impl AssetManager {
   }
 
   pub fn destroy_texture(&mut self, handle: &AssetHandle<TextureHandle>) {
+    #[allow(unused_variables)]
     let texture = self.textures.remove(handle);
 
     #[cfg(debug_assertions)]
@@ -165,6 +166,7 @@ impl<K: Hash + Eq + Copy, V> AssetManagerSingle<K, V> {
     self.items.remove(handle)
   }
 
+  #[allow(dead_code)]
   pub fn iter(&self) -> hashbrown::hash_map::Iter<'_, AssetHandle<K>, V> {
     self.items.iter()
   }

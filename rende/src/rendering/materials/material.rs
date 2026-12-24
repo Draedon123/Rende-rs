@@ -1,8 +1,11 @@
 use crate::{
-  asset_manager::{AssetHandle, AssetManager, TextureHandle},
+  asset_manager::AssetManager,
   render_pipeline_manager::{BindGroupLayoutId, ShaderId},
   rendering::materials::shaders::Shader,
 };
+
+#[cfg(debug_assertions)]
+use crate::asset_manager::{AssetHandle, TextureHandle};
 
 pub trait Material: 'static {
   fn shader(&self) -> Shader<'_>;
