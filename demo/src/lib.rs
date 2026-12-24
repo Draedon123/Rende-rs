@@ -133,8 +133,8 @@ fn initialise_scene(state: &mut State) {
   state.world.spawn_batch(spinning_cubes.into_iter());
   state.world.spawn_batch(bobbing_spheres.into_iter());
 
-  let floor = state.add_mesh(
-    Some("Floor Plane Mesh"),
+  let floor_top = state.add_mesh(
+    Some("Floor Plane Mesh (Top)"),
     Plane::new(10.0, 10.0, 10, 10, Vec3::Y, 0.0)
       .into_builder()
       .with_positions()
@@ -144,11 +144,31 @@ fn initialise_scene(state: &mut State) {
       .build(),
   );
 
+  let floor_bottom = state.add_mesh(
+    Some("Floor Plane Mesh (Bottom)"),
+    Plane::new(10.0, 10.0, 10, 10, Vec3::NEG_Y, 0.0)
+      .into_builder()
+      .with_positions()
+      .with_uvs()
+      .with_normals()
+      .with_indexed_vertices()
+      .build(),
+  );
+
+  let floor_transform = Transform::new_with_position(Vec3::new(0.0, -2.0, 0.0));
+
   state.world.spawn_with(MeshRenderer::new(
-    Some(String::from("Floor Plane")),
-    floor,
+    Some(String::from("Floor Plane (Top)")),
+    floor_top,
     pavement_material,
-    Transform::new_with_position(Vec3::new(0.0, -2.0, 0.0)),
+    floor_transform.clone(),
+  ));
+
+  state.world.spawn_with(MeshRenderer::new(
+    Some(String::from("Floor Plane (Bottom)")),
+    floor_bottom,
+    pavement_material,
+    floor_transform,
   ));
 }
 
