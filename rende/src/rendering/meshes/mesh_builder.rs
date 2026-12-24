@@ -1,3 +1,4 @@
+use anyhow::anyhow;
 use glam::{Vec2, Vec3};
 use wgpu::VertexFormat;
 
@@ -53,21 +54,39 @@ impl MeshBuilder {
     }
   }
 
-  pub fn build(self) -> MeshData {
+  pub fn build(self) -> anyhow::Result<MeshData> {
     let mut vertex_layout_builder = VertexLayoutBuilder::new();
-    let positions = self.positions.unwrap();
+    let positions = self
+      .positions
+      .ok_or(anyhow!("Meshes should have vertex positions"))?;
     let num_vertices = positions.len();
 
     let mut bytes_per_vertex = VertexFormat::Float32x3.size();
     // TODO: allow any format
     vertex_layout_builder.position(VertexFormat::Float32x3);
 
-    if self.normals.is_some() {
+    if let Some(normals) = &self.normals {
+      if normals.len() != num_vertices {
+        return Err(anyhow!(
+          "Number of normals provided ({}) did not match vertex count ({})",
+          normals.len(),
+          num_vertices
+        ));
+      };
+
       bytes_per_vertex += VertexFormat::Float32x3.size();
       vertex_layout_builder.normal(VertexFormat::Float32x3);
     }
 
-    if self.uvs.is_some() {
+    if let Some(uvs) = &self.uvs {
+      if uvs.len() != num_vertices {
+        return Err(anyhow!(
+          "Number of uvs provided ({}) did not match vertex count ({})",
+          uvs.len(),
+          num_vertices
+        ));
+      };
+
       bytes_per_vertex += VertexFormat::Float32x2.size();
       vertex_layout_builder.uv(VertexFormat::Float32x2);
     }
@@ -78,7 +97,6 @@ impl MeshBuilder {
     let mut vertex_data = Vec::<u8>::with_capacity(num_vertices * bytes_per_vertex as usize);
 
     for i in 0..num_vertices {
-      // TODO: validation/bounds checking
       Self::write_vec3(&mut vertex_data, &positions[i]);
 
       if let Some(normals) = &self.normals {
@@ -90,12 +108,49 @@ impl MeshBuilder {
       }
     }
 
-    MeshData {
+    Ok(MeshData {
       vertex_data,
       vertex_layout,
       // TODO
       index_data: None,
       num_vertices: num_vertices as u32,
-    }
+    })
+  }
+}
+
+#[cfg(test)]
+mod tests {
+  use crate::rendering::meshes::vertex::AttributeSemantic;
+
+  use super::*;
+
+  #[test]
+  fn minimal_mesh() {
+    let mesh = MeshBuilder::new()
+      .positions(Vec::new())
+      .build()
+      .expect("Empty mesh should be valid");
+
+    let mut vertex_layout_builder = VertexLayoutBuilder::new();
+    vertex_layout_builder.add_attribute(wgpu::VertexFormat::Float32x3, AttributeSemantic::Position);
+
+    assert_eq!(
+      mesh,
+      MeshData {
+        vertex_data: Vec::new(),
+        vertex_layout: vertex_layout_builder
+          .into_vertex_layout()
+          .expect("Vertex layout should be valid"),
+        index_data: None,
+        num_vertices: 0
+      }
+    );
+  }
+
+  #[test]
+  fn empty_mesh() {
+    let mesh = MeshBuilder::new().build();
+
+    assert!(mesh.is_err());
   }
 }

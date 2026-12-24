@@ -1,6 +1,6 @@
 use wgpu::VertexFormat;
 
-#[derive(Clone, Hash, PartialEq, Eq)]
+#[derive(Clone, Hash, PartialEq, Eq, Debug)]
 pub struct VertexLayout {
   attributes: Vec<wgpu::VertexAttribute>,
   semantics: Vec<AttributeSemantic>,

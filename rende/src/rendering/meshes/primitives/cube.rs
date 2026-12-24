@@ -111,6 +111,9 @@ impl CubeBuilder {
   }
 
   pub fn build(self) -> MeshData {
-    self.mesh_builder.build()
+    self
+      .mesh_builder
+      .build()
+      .expect("Build cube should be valid")
   }
 }

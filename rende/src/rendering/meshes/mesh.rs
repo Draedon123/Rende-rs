@@ -2,6 +2,7 @@ use crate::{
   BufferAllocator, buffer_allocator::BufferHandle, rendering::meshes::vertex::VertexLayout,
 };
 
+#[derive(Debug, PartialEq, Eq)]
 pub struct MeshData {
   pub vertex_data: Vec<u8>,
   pub vertex_layout: VertexLayout,
@@ -35,6 +36,7 @@ impl GpuMesh {
   }
 }
 
+#[derive(Debug, PartialEq, Eq)]
 pub enum IndexData {
   U16(Vec<u16>),
   U32(Vec<u32>),

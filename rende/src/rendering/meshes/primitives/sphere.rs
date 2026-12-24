@@ -116,6 +116,9 @@ impl SphereBuilder {
   }
 
   pub fn build(self) -> MeshData {
-    self.mesh_builder.build()
+    self
+      .mesh_builder
+      .build()
+      .expect("Build sphere should be valid")
   }
 }

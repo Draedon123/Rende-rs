@@ -158,6 +158,9 @@ impl PlaneBuilder {
   }
 
   pub fn build(self) -> MeshData {
-    self.mesh_builder.build()
+    self
+      .mesh_builder
+      .build()
+      .expect("Build plane should be valid")
   }
 }
