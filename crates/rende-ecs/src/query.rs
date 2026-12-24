@@ -1,0 +1,90 @@
+use std::any::TypeId;
+
+use naga::FastHashMap;
+use rende_macros::impl_query;
+
+use crate::{
+  Component, Entity, World,
+  component_list::{ComponentList, TypeErasedComponentList},
+};
+
+pub trait Query {
+  type Item<'a>;
+  type Lists<'a>;
+
+  fn get_lists<'a>(
+    components: &'a mut FastHashMap<TypeId, Box<dyn TypeErasedComponentList>>,
+  ) -> Option<Self::Lists<'a>>;
+
+  fn fetch<'a>(
+    components: &'a mut FastHashMap<TypeId, Box<dyn TypeErasedComponentList>>,
+    entities: &'a [Entity],
+  ) -> impl Iterator<Item = (Entity, Self::Item<'a>)>;
+}
+
+pub trait ComponentAccess {
+  type Component: Component;
+  type Ref<'a>: std::ops::Deref<Target = Self::Component>;
+
+  fn fetch<'a>(world: &'a mut World, entity: &Entity) -> Option<Self::Ref<'a>>;
+  fn coerce<'a>(component: &'a mut Self::Component) -> Self::Ref<'a>;
+}
+
+impl<C: Component> ComponentAccess for &C {
+  type Component = C;
+  type Ref<'a> = &'a C;
+
+  fn fetch<'a>(world: &'a mut World, entity: &Entity) -> Option<Self::Ref<'a>> {
+    world.get(entity)
+  }
+
+  fn coerce<'a>(component: &'a mut Self::Component) -> Self::Ref<'a> {
+    component
+  }
+}
+
+impl<C: Component> ComponentAccess for &mut C {
+  type Component = C;
+  type Ref<'a> = &'a mut C;
+
+  fn fetch<'a>(world: &'a mut World, entity: &Entity) -> Option<Self::Ref<'a>> {
+    world.get_mut(entity)
+  }
+
+  fn coerce<'a>(component: &'a mut Self::Component) -> Self::Ref<'a> {
+    component
+  }
+}
+
+impl<C: ComponentAccess> Query for C {
+  type Item<'a> = C::Ref<'a>;
+  type Lists<'a> = &'a mut ComponentList<C::Component>;
+
+  fn get_lists<'a>(
+    components: &'a mut FastHashMap<TypeId, Box<dyn TypeErasedComponentList>>,
+  ) -> Option<Self::Lists<'a>> {
+    components
+      .get_mut(&TypeId::of::<C::Component>())?
+      .as_any_mut()
+      .downcast_mut::<ComponentList<C::Component>>()
+  }
+
+  fn fetch<'a>(
+    components: &'a mut FastHashMap<TypeId, Box<dyn TypeErasedComponentList>>,
+    entities: &'a [Entity],
+  ) -> impl Iterator<Item = (Entity, Self::Item<'a>)> {
+    Self::get_lists(components).into_iter().flat_map(|list| {
+      list
+        .get_mut_multiple(entities)
+        .map(|(entity, component)| (entity, C::coerce(component)))
+    })
+  }
+}
+
+impl_query!(2);
+impl_query!(3);
+impl_query!(4);
+impl_query!(5);
+impl_query!(6);
+impl_query!(7);
+impl_query!(8);

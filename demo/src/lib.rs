@@ -1,9 +1,11 @@
 use glam::{Quat, Vec3};
 use rende_rs::{
-  Component, State,
+  Renderer,
   app::App,
   cameras::{Camera, Projection},
-  ecs::{self, Component},
+  ecs::{Component, World},
+  macros::Component,
+  maths::Transform,
   rendering::{
     TextureBuilder,
     materials::PbrMaterial,
@@ -12,7 +14,6 @@ use rende_rs::{
       primitives::{self, Plane},
     },
   },
-  transforms::Transform,
 };
 
 #[cfg(target_arch = "wasm32")]
@@ -53,10 +54,10 @@ pub fn configure_app(app: &mut App) {
     .on_update(update_bobbing_spheres);
 }
 
-fn initialise_scene(state: &mut State) {
-  initialise_camera(&mut state.world);
+fn initialise_scene(renderer: &mut Renderer) {
+  initialise_camera(&mut renderer.world);
 
-  let cube_mesh = state.add_mesh(
+  let cube_mesh = renderer.add_mesh(
     Some("Cube Mesh"),
     primitives::Cube::new(1.0, 10)
       .into_builder()
@@ -67,7 +68,7 @@ fn initialise_scene(state: &mut State) {
       .build(),
   );
 
-  let sphere_mesh = state.add_mesh(
+  let sphere_mesh = renderer.add_mesh(
     Some("Sphere Mesh"),
     primitives::Sphere::new(1.0, 10)
       .into_builder()
@@ -78,10 +79,10 @@ fn initialise_scene(state: &mut State) {
       .build(),
   );
 
-  let pavement_texture = state
+  let pavement_texture = renderer
     .add_unbuilt_texture(TextureBuilder::from_image(include_bytes!("assets/pavement.jpg")).unwrap())
     .unwrap();
-  let pavement_material = state.add_material(
+  let pavement_material = renderer.add_material(
     PbrMaterial::builder()
       .diffuse_texture(pavement_texture)
       .build()
@@ -130,10 +131,10 @@ fn initialise_scene(state: &mut State) {
     ),
   ];
 
-  state.world.spawn_batch(spinning_cubes.into_iter());
-  state.world.spawn_batch(bobbing_spheres.into_iter());
+  renderer.world.spawn_batch(spinning_cubes.into_iter());
+  renderer.world.spawn_batch(bobbing_spheres.into_iter());
 
-  let floor_top = state.add_mesh(
+  let floor_top = renderer.add_mesh(
     Some("Floor Plane Mesh (Top)"),
     Plane::new(10.0, 10.0, 10, 10, Vec3::Y, 0.0)
       .into_builder()
@@ -144,7 +145,7 @@ fn initialise_scene(state: &mut State) {
       .build(),
   );
 
-  let floor_bottom = state.add_mesh(
+  let floor_bottom = renderer.add_mesh(
     Some("Floor Plane Mesh (Bottom)"),
     Plane::new(10.0, 10.0, 10, 10, Vec3::NEG_Y, 0.0)
       .into_builder()
@@ -157,14 +158,14 @@ fn initialise_scene(state: &mut State) {
 
   let floor_transform = Transform::new_with_position(Vec3::new(0.0, -2.0, 0.0));
 
-  state.world.spawn_with(MeshRenderer::new(
+  renderer.world.spawn_with(MeshRenderer::new(
     Some(String::from("Floor Plane (Top)")),
     floor_top,
     pavement_material,
     floor_transform.clone(),
   ));
 
-  state.world.spawn_with(MeshRenderer::new(
+  renderer.world.spawn_with(MeshRenderer::new(
     Some(String::from("Floor Plane (Bottom)")),
     floor_bottom,
     pavement_material,
@@ -172,7 +173,7 @@ fn initialise_scene(state: &mut State) {
   ));
 }
 
-fn initialise_camera(world: &mut ecs::World) {
+fn initialise_camera(world: &mut World) {
   world.spawn_with(Camera::new(
     Transform::new_with_position(Vec3::new(0.0, 0.0, -5.0)),
     Projection::Perspective {
@@ -185,8 +186,8 @@ fn initialise_camera(world: &mut ecs::World) {
   ));
 }
 
-fn update_spinning_cubes(state: &mut State, dt_s: f32) {
-  let spinning_cubes = state.world.query::<(&SpinningCube, &mut MeshRenderer)>();
+fn update_spinning_cubes(renderer: &mut Renderer, dt_s: f32) {
+  let spinning_cubes = renderer.world.query::<(&SpinningCube, &mut MeshRenderer)>();
 
   for (_, (rotation, mesh)) in spinning_cubes {
     let rotation = Quat::from_axis_angle(rotation.0, rotation.1 * dt_s);
@@ -194,8 +195,8 @@ fn update_spinning_cubes(state: &mut State, dt_s: f32) {
   }
 }
 
-fn update_bobbing_spheres(state: &mut State, dt_s: f32) {
-  let spheres = state
+fn update_bobbing_spheres(renderer: &mut Renderer, dt_s: f32) {
+  let spheres = renderer
     .world
     .query::<(&mut BobbingSphere, &mut MeshRenderer)>();
 

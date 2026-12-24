@@ -1,0 +1,9 @@
+[package]
+name = "rende-ecs"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+rende-utils = { path = "../rende-utils" }
+rende-macros = { path = "../rende-macros" }
+naga = "31.0.1"

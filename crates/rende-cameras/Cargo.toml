@@ -1,0 +1,11 @@
+[package]
+name = "rende-cameras"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+rende-ecs = { path = "../rende-ecs" }
+rende-macros = { path = "../rende-macros" }
+rende-maths = { path = "../rende-maths" }
+
+glam = { version = "0.34.3", features = ["debug-glam-assert"] }

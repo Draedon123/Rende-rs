@@ -16,8 +16,8 @@ An example application built with Rende can be found [here](https://rende-rs.dra
 
 1. Clone this repository: `git clone https://github.com/Draedon123/Rende-rs.git`
 2. To build the Rende library, `cd` into the `rende` directory with `cd rende` and run `cargo build -r`
-3. To build the demo, run the provided script with `./build_demo.sh`. The webpage will be built in `demo-web`
-4. To run the web demo, host `demo-web/index.html` with any method. A `./start_dev_server.sh` script has been provided to automatically start a HTTP server with Python 3
+3. To build the demo, run the provided script with `./scripts/build_demo.sh`. The webpage will be built in `demo-web`
+4. To run the web demo, host `demo-web/index.html` with any method. A `./scripts/start_dev_server.sh` script has been provided to automatically start a HTTP server with Python 3. The port defaults to `8080`, but can be overwritten by passing in an alternate port as an argument, e.g., `./scripts/start_dev_server.sh 1234` to open the server on port `1234`.
 5. To run the native demo, `cd` into `demo` with `cd demo` and run `cargo run -r`
 
 # License

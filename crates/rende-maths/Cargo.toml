@@ -1,0 +1,10 @@
+[package]
+name = "rende-maths"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+rende-ecs = { path = "../rende-ecs" }
+rende-macros = { path = "../rende-macros" }
+
+glam = { version = "0.34.3", features = ["debug-glam-assert"] }
