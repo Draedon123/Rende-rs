@@ -69,10 +69,10 @@ impl BufferAllocator {
   }
 }
 
-#[derive(Clone, Copy, Hash, PartialEq, Eq)]
+#[derive(Clone, Copy, Hash, PartialEq, Eq, Debug)]
 pub struct BufferHandle {
   pub id: BufferId,
 }
 
-#[derive(Clone, Copy, Hash, PartialEq, Eq)]
-pub struct BufferId(pub usize);
+#[derive(Clone, Copy, Hash, PartialEq, Eq, Debug)]
+pub struct BufferId(usize);

@@ -1,6 +1,6 @@
 use glam::{Vec2, Vec3};
 
-use crate::rendering::meshes::{MeshBuilder, MeshData, primitives::Plane};
+use crate::rendering::meshes::{MeshBuilder, MeshData, mesh::IndexData, primitives::Plane};
 
 pub struct Cube {
   side_length: f32,
@@ -74,6 +74,21 @@ impl Cube {
     uvs
   }
 
+  pub fn indices(&self) -> IndexData {
+    let faces = self.faces();
+    let num_indices = 6 * faces[0].num_indices();
+    let mut index_data = IndexData::with_capacity(num_indices);
+
+    for (i, face) in faces.iter().enumerate() {
+      index_data = index_data.chain(
+        face.indices(i as u32 * (self.resolution + 1) * (self.resolution + 1)),
+        num_indices,
+      );
+    }
+
+    index_data
+  }
+
   pub fn into_builder(self) -> CubeBuilder {
     CubeBuilder::new(self)
   }
@@ -140,6 +155,10 @@ impl CubeBuilder {
 
     if self.normals {
       mesh_builder = mesh_builder.normals(self.cube.vertex_normals(self.indexed));
+    }
+
+    if self.indexed {
+      mesh_builder = mesh_builder.indices(self.cube.indices());
     }
 
     mesh_builder.build().expect("Built cube should be valid")

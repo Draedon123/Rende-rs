@@ -491,10 +491,21 @@ impl State {
         .asset_manager
         .get_mesh(&mesh_renderer.mesh_handle)
         .unwrap();
-      let vertex_buffer = self.buffer_allocator.get(&mesh.buffer_handle).unwrap();
+      let vertex_buffer = self
+        .buffer_allocator
+        .get(&mesh.vertex_buffer_handle)
+        .unwrap();
 
       render_pass.set_vertex_buffer(0, vertex_buffer.raw.slice(..));
-      render_pass.draw(0..mesh.data.num_vertices, 0..1);
+
+      if let Some((handle, format)) = &mesh.index_buffer_handle
+        && let Some(buffer) = self.buffer_allocator.get(handle)
+      {
+        render_pass.set_index_buffer(buffer.raw.slice(..), *format);
+        render_pass.draw_indexed(0..mesh.data.num_vertices, 0, 0..1);
+      } else {
+        render_pass.draw(0..mesh.data.num_vertices, 0..1);
+      }
     }
 
     drop(render_pass);

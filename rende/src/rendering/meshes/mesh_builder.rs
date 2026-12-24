@@ -119,9 +119,12 @@ impl MeshBuilder {
     Ok(MeshData {
       vertex_data,
       vertex_layout,
-      // TODO
+      num_vertices: self
+        .indices
+        .as_ref()
+        .map(|indices| indices.num_indices())
+        .unwrap_or(num_vertices) as u32,
       index_data: self.indices,
-      num_vertices: num_vertices as u32,
     })
   }
 }

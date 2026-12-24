@@ -63,6 +63,7 @@ fn initialise_scene(state: &mut State) {
       .with_positions()
       .with_normals()
       .with_uvs()
+      .with_indexed_vertices()
       .build(),
   );
 
@@ -138,6 +139,7 @@ fn initialise_scene(state: &mut State) {
       .with_positions()
       .with_uvs()
       .with_normals()
+      .with_indexed_vertices()
       .build(),
   );
 

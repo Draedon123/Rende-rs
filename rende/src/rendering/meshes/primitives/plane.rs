@@ -1,6 +1,6 @@
 use glam::{Vec2, Vec3, Vec3Swizzles};
 
-use crate::rendering::meshes::{MeshBuilder, MeshData};
+use crate::rendering::meshes::{MeshBuilder, MeshData, mesh::IndexData};
 
 pub struct Plane {
   width: f32,
@@ -187,6 +187,57 @@ impl Plane {
     std::iter::repeat_n(self.normal, self.num_vertices_indexed()).collect()
   }
 
+  pub fn indices(&self, index_offset: u32) -> IndexData {
+    let num_indices = self.num_indices();
+
+    if num_indices <= u16::MAX as usize {
+      let mut indices = Vec::<u16>::with_capacity(self.num_indices());
+      self.append_indices_u16(&mut indices, index_offset as u16);
+
+      IndexData::U16(indices)
+    } else {
+      let mut indices = Vec::<u32>::with_capacity(self.num_indices());
+      self.append_indices_u32(&mut indices, index_offset);
+
+      IndexData::U32(indices)
+    }
+  }
+
+  // TODO: macro
+  fn append_indices_u16(&self, indices: &mut Vec<u16>, offset: u16) {
+    let resolution_u = self.resolution_u as u16;
+
+    for u in 0..resolution_u {
+      for v in 0..self.resolution_v as u16 {
+        let current_index = offset + u + v * (resolution_u + 1);
+
+        indices.push(current_index + resolution_u + 2);
+        indices.push(current_index);
+        indices.push(current_index + 1);
+        indices.push(current_index + resolution_u + 1);
+        indices.push(current_index);
+        indices.push(current_index + resolution_u + 2);
+      }
+    }
+  }
+
+  fn append_indices_u32(&self, indices: &mut Vec<u32>, offset: u32) {
+    let resolution_u = self.resolution_u;
+
+    for u in 0..resolution_u {
+      for v in 0..self.resolution_v {
+        let current_index = offset + u + v * (resolution_u + 1);
+
+        indices.push(current_index + resolution_u + 2);
+        indices.push(current_index);
+        indices.push(current_index + 1);
+        indices.push(current_index + resolution_u + 1);
+        indices.push(current_index);
+        indices.push(current_index + resolution_u + 2);
+      }
+    }
+  }
+
   pub fn num_vertices(&self, indexed: bool) -> usize {
     if indexed {
       self.num_vertices_indexed()
@@ -201,6 +252,10 @@ impl Plane {
 
   fn num_vertices_indexed(&self) -> usize {
     ((self.resolution_u + 1) * (self.resolution_v + 1)) as usize
+  }
+
+  pub fn num_indices(&self) -> usize {
+    self.num_vertices_unindexed()
   }
 
   pub fn into_builder(self) -> PlaneBuilder {
@@ -268,6 +323,10 @@ impl PlaneBuilder {
 
     if self.normals {
       mesh_builder = mesh_builder.normals(self.plane.vertex_normals(self.indexed));
+    }
+
+    if self.indexed {
+      mesh_builder = mesh_builder.indices(self.plane.indices(0));
     }
 
     mesh_builder.build().expect("Built plane should be valid")
