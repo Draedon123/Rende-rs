@@ -23,25 +23,25 @@ impl Sphere {
     Cube::new(self.radius * 2.0, self.resolution)
   }
 
-  pub fn vertex_positions(&self) -> Vec<Vec3> {
+  pub fn vertex_positions(&self, indexed: bool) -> Vec<Vec3> {
     self
-      .vertex_normals()
+      .vertex_normals(indexed)
       .into_iter()
       .map(|normal| normal * self.radius)
       .collect()
   }
 
-  pub fn vertex_normals(&self) -> Vec<Vec3> {
+  pub fn vertex_normals(&self, indexed: bool) -> Vec<Vec3> {
     self
       .normals_cache
-      .get_or_init(|| self.calculate_vertex_normals())
+      .get_or_init(|| self.calculate_vertex_normals(indexed))
       .clone()
   }
 
-  fn calculate_vertex_normals(&self) -> Vec<Vec3> {
+  fn calculate_vertex_normals(&self, indexed: bool) -> Vec<Vec3> {
     self
       .cube()
-      .vertex_positions()
+      .vertex_positions(indexed)
       .into_iter()
       .map(|position| {
         let p = position.normalize();
@@ -60,10 +60,10 @@ impl Sphere {
       .collect()
   }
 
-  pub fn vertex_uvs_equirectangular(&self) -> Vec<Vec2> {
+  pub fn vertex_uvs_equirectangular(&self, indexed: bool) -> Vec<Vec2> {
     // https://comp.anu.edu.au/courses/comp4610/assets/notes/slides_week_7.pdf#page=14
     self
-      .vertex_normals()
+      .vertex_normals(indexed)
       .into_iter()
       .map(|normal| {
         let longitude = f32::atan2(normal.x, normal.z);
@@ -84,41 +84,66 @@ impl Sphere {
 
 pub struct SphereBuilder {
   sphere: Sphere,
-  mesh_builder: MeshBuilder,
+
+  positions: bool,
+  uvs: bool,
+  normals: bool,
+
+  indexed: bool,
 }
 
 impl SphereBuilder {
   pub fn new(sphere: Sphere) -> Self {
     Self {
       sphere,
-      mesh_builder: MeshBuilder::new(),
+
+      positions: false,
+      uvs: false,
+      normals: false,
+
+      indexed: false,
     }
   }
 
   pub fn with_positions(mut self) -> Self {
-    self.mesh_builder = self.mesh_builder.positions(self.sphere.vertex_positions());
+    self.positions = true;
 
     self
   }
 
   pub fn with_normals(mut self) -> Self {
-    self.mesh_builder = self.mesh_builder.normals(self.sphere.vertex_normals());
+    self.normals = true;
 
     self
   }
 
   pub fn with_uvs_equirectangular(mut self) -> Self {
-    self.mesh_builder = self
-      .mesh_builder
-      .uvs(self.sphere.vertex_uvs_equirectangular());
+    self.uvs = true;
+
+    self
+  }
+
+  pub fn with_indexed_vertices(mut self) -> Self {
+    self.indexed = true;
 
     self
   }
 
   pub fn build(self) -> MeshData {
-    self
-      .mesh_builder
-      .build()
-      .expect("Build sphere should be valid")
+    let mut mesh_builder = MeshBuilder::new();
+
+    if self.positions {
+      mesh_builder = mesh_builder.positions(self.sphere.vertex_positions(self.indexed));
+    }
+
+    if self.uvs {
+      mesh_builder = mesh_builder.uvs(self.sphere.vertex_uvs_equirectangular(self.indexed));
+    }
+
+    if self.normals {
+      mesh_builder = mesh_builder.normals(self.sphere.vertex_normals(self.indexed));
+    }
+
+    mesh_builder.build().expect("Built plane should be valid")
   }
 }

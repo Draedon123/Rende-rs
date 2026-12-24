@@ -2,13 +2,14 @@ use anyhow::anyhow;
 use glam::{Vec2, Vec3};
 use wgpu::VertexFormat;
 
-use crate::rendering::meshes::{MeshData, vertex::VertexLayoutBuilder};
+use crate::rendering::meshes::{MeshData, mesh::IndexData, vertex::VertexLayoutBuilder};
 
 #[derive(Default)]
 pub struct MeshBuilder {
   positions: Option<Vec<Vec3>>,
   normals: Option<Vec<Vec3>>,
   uvs: Option<Vec<Vec2>>,
+  indices: Option<IndexData>,
 }
 
 impl MeshBuilder {
@@ -17,6 +18,7 @@ impl MeshBuilder {
       positions: None,
       normals: None,
       uvs: None,
+      indices: None,
     }
   }
 
@@ -34,6 +36,12 @@ impl MeshBuilder {
 
   pub fn uvs(mut self, data: Vec<Vec2>) -> Self {
     self.uvs = Some(data);
+
+    self
+  }
+
+  pub fn indices(mut self, indices: IndexData) -> Self {
+    self.indices = Some(indices);
 
     self
   }
@@ -112,7 +120,7 @@ impl MeshBuilder {
       vertex_data,
       vertex_layout,
       // TODO
-      index_data: None,
+      index_data: self.indices,
       num_vertices: num_vertices as u32,
     })
   }

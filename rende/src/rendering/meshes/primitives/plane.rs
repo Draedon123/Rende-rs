@@ -48,7 +48,15 @@ impl Plane {
     (du, dv, corner)
   }
 
-  pub fn vertex_positions(&self) -> Vec<Vec3> {
+  pub fn vertex_positions(&self, indexed: bool) -> Vec<Vec3> {
+    if indexed {
+      self.vertex_positions_indexed()
+    } else {
+      self.vertex_positions_unindexed()
+    }
+  }
+
+  fn vertex_positions_unindexed(&self) -> Vec<Vec3> {
     let (du, dv, corner) = self.du_and_dv_and_corner();
 
     let mut positions =
@@ -84,7 +92,37 @@ impl Plane {
     positions
   }
 
-  pub fn vertex_uvs(&self) -> Vec<Vec2> {
+  fn vertex_positions_indexed(&self) -> Vec<Vec3> {
+    let (du, dv, corner) = self.du_and_dv_and_corner();
+
+    let mut positions =
+      Vec::<Vec3>::with_capacity(((self.resolution_u + 1) * (self.resolution_v + 1)) as usize);
+
+    for u in 0..=self.resolution_u {
+      let u = u as f32;
+
+      for v in 0..=self.resolution_v {
+        let v = v as f32;
+
+        let offset = du * u + dv * v;
+        let position = corner + offset;
+
+        positions.push(position);
+      }
+    }
+
+    positions
+  }
+
+  pub fn vertex_uvs(&self, indexed: bool) -> Vec<Vec2> {
+    if indexed {
+      self.vertex_uvs_indexed()
+    } else {
+      self.vertex_uvs_unindexed()
+    }
+  }
+
+  fn vertex_uvs_unindexed(&self) -> Vec<Vec2> {
     let mut uvs =
       Vec::<Vec2>::with_capacity(((self.resolution_u + 1) * (self.resolution_v + 1)) as usize);
 
@@ -113,12 +151,56 @@ impl Plane {
     uvs
   }
 
-  pub fn vertex_normals(&self) -> Vec<Vec3> {
-    std::iter::repeat_n(self.normal, self.num_vertices()).collect()
+  fn vertex_uvs_indexed(&self) -> Vec<Vec2> {
+    let mut uvs =
+      Vec::<Vec2>::with_capacity(((self.resolution_u + 1) * (self.resolution_v + 1)) as usize);
+
+    let resolution_u_f32 = self.resolution_u as f32;
+    let resolution_v_f32 = self.resolution_v as f32;
+    for u in 0..=self.resolution_u {
+      let u = u as f32;
+
+      for v in 0..=self.resolution_v {
+        let v = v as f32;
+
+        let uv = Vec2::new(u / resolution_u_f32, v / resolution_v_f32);
+        uvs.push(uv);
+      }
+    }
+
+    uvs
   }
 
-  pub fn num_vertices(&self) -> usize {
+  pub fn vertex_normals(&self, indexed: bool) -> Vec<Vec3> {
+    if indexed {
+      self.vertex_normals_indexed()
+    } else {
+      self.vertex_normals_unindexed()
+    }
+  }
+
+  fn vertex_normals_unindexed(&self) -> Vec<Vec3> {
+    std::iter::repeat_n(self.normal, self.num_vertices_unindexed()).collect()
+  }
+
+  fn vertex_normals_indexed(&self) -> Vec<Vec3> {
+    std::iter::repeat_n(self.normal, self.num_vertices_indexed()).collect()
+  }
+
+  pub fn num_vertices(&self, indexed: bool) -> usize {
+    if indexed {
+      self.num_vertices_indexed()
+    } else {
+      self.num_vertices_unindexed()
+    }
+  }
+
+  fn num_vertices_unindexed(&self) -> usize {
     (6 * self.resolution_u * self.resolution_v) as usize
+  }
+
+  fn num_vertices_indexed(&self) -> usize {
+    ((self.resolution_u + 1) * (self.resolution_v + 1)) as usize
   }
 
   pub fn into_builder(self) -> PlaneBuilder {
@@ -128,39 +210,66 @@ impl Plane {
 
 pub struct PlaneBuilder {
   plane: Plane,
-  mesh_builder: MeshBuilder,
+
+  positions: bool,
+  uvs: bool,
+  normals: bool,
+
+  indexed: bool,
 }
 
 impl PlaneBuilder {
   pub fn new(plane: Plane) -> Self {
     Self {
       plane,
-      mesh_builder: MeshBuilder::new(),
+
+      positions: false,
+      uvs: false,
+      normals: false,
+
+      indexed: false,
     }
   }
 
   pub fn with_positions(mut self) -> Self {
-    self.mesh_builder = self.mesh_builder.positions(self.plane.vertex_positions());
+    self.positions = true;
 
     self
   }
 
   pub fn with_normals(mut self) -> Self {
-    self.mesh_builder = self.mesh_builder.normals(self.plane.vertex_normals());
+    self.normals = true;
 
     self
   }
 
   pub fn with_uvs(mut self) -> Self {
-    self.mesh_builder = self.mesh_builder.uvs(self.plane.vertex_uvs());
+    self.uvs = true;
+
+    self
+  }
+
+  pub fn with_indexed_vertices(mut self) -> Self {
+    self.indexed = true;
 
     self
   }
 
   pub fn build(self) -> MeshData {
-    self
-      .mesh_builder
-      .build()
-      .expect("Build plane should be valid")
+    let mut mesh_builder = MeshBuilder::new();
+
+    if self.positions {
+      mesh_builder = mesh_builder.positions(self.plane.vertex_positions(self.indexed));
+    }
+
+    if self.uvs {
+      mesh_builder = mesh_builder.uvs(self.plane.vertex_uvs(self.indexed));
+    }
+
+    if self.normals {
+      mesh_builder = mesh_builder.normals(self.plane.vertex_normals(self.indexed));
+    }
+
+    mesh_builder.build().expect("Built plane should be valid")
   }
 }

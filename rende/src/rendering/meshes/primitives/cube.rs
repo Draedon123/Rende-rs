@@ -38,38 +38,38 @@ impl Cube {
     )
   }
 
-  pub fn vertex_positions(&self) -> Vec<Vec3> {
+  pub fn vertex_positions(&self, indexed: bool) -> Vec<Vec3> {
     let faces = self.faces();
 
-    let mut positions = Vec::<Vec3>::with_capacity(faces[0].num_vertices() * 6);
+    let mut positions = Vec::<Vec3>::with_capacity(faces[0].num_vertices(indexed) * 6);
 
     faces
       .iter()
-      .for_each(|face| positions.extend_from_slice(&face.vertex_positions()));
+      .for_each(|face| positions.extend_from_slice(&face.vertex_positions(indexed)));
 
     positions
   }
 
-  pub fn vertex_normals(&self) -> Vec<Vec3> {
+  pub fn vertex_normals(&self, indexed: bool) -> Vec<Vec3> {
     let faces = self.faces();
 
-    let mut normals = Vec::<Vec3>::with_capacity(faces[0].num_vertices() * 6);
+    let mut normals = Vec::<Vec3>::with_capacity(faces[0].num_vertices(indexed) * 6);
 
     faces
       .iter()
-      .for_each(|face| normals.extend_from_slice(&face.vertex_normals()));
+      .for_each(|face| normals.extend_from_slice(&face.vertex_normals(indexed)));
 
     normals
   }
 
-  pub fn vertex_uvs(&self) -> Vec<Vec2> {
+  pub fn vertex_uvs(&self, indexed: bool) -> Vec<Vec2> {
     let faces = self.faces();
 
-    let mut uvs = Vec::<Vec2>::with_capacity(faces[0].num_vertices() * 6);
+    let mut uvs = Vec::<Vec2>::with_capacity(faces[0].num_vertices(indexed) * 6);
 
     faces
       .iter()
-      .for_each(|face| uvs.extend_from_slice(&face.vertex_uvs()));
+      .for_each(|face| uvs.extend_from_slice(&face.vertex_uvs(indexed)));
 
     uvs
   }
@@ -81,39 +81,67 @@ impl Cube {
 
 pub struct CubeBuilder {
   cube: Cube,
-  mesh_builder: MeshBuilder,
+
+  positions: bool,
+  uvs: bool,
+  normals: bool,
+
+  indexed: bool,
 }
 
+// TODO: reduce repetition with other mesh builders
 impl CubeBuilder {
   pub fn new(cube: Cube) -> Self {
     Self {
       cube,
-      mesh_builder: MeshBuilder::new(),
+
+      positions: false,
+      uvs: false,
+      normals: false,
+
+      indexed: false,
     }
   }
 
   pub fn with_positions(mut self) -> Self {
-    self.mesh_builder = self.mesh_builder.positions(self.cube.vertex_positions());
+    self.positions = true;
 
     self
   }
 
   pub fn with_normals(mut self) -> Self {
-    self.mesh_builder = self.mesh_builder.normals(self.cube.vertex_normals());
+    self.normals = true;
 
     self
   }
 
   pub fn with_uvs(mut self) -> Self {
-    self.mesh_builder = self.mesh_builder.uvs(self.cube.vertex_uvs());
+    self.uvs = true;
+
+    self
+  }
+
+  pub fn with_indexed_vertices(mut self) -> Self {
+    self.indexed = true;
 
     self
   }
 
   pub fn build(self) -> MeshData {
-    self
-      .mesh_builder
-      .build()
-      .expect("Build cube should be valid")
+    let mut mesh_builder = MeshBuilder::new();
+
+    if self.positions {
+      mesh_builder = mesh_builder.positions(self.cube.vertex_positions(self.indexed));
+    }
+
+    if self.uvs {
+      mesh_builder = mesh_builder.uvs(self.cube.vertex_uvs(self.indexed));
+    }
+
+    if self.normals {
+      mesh_builder = mesh_builder.normals(self.cube.vertex_normals(self.indexed));
+    }
+
+    mesh_builder.build().expect("Built cube should be valid")
   }
 }
