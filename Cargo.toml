@@ -6,5 +6,8 @@ members = [
   "crates/rende-macros",
   "crates/rende-core",
   "crates/rende-ecs",
-  "crates/rende-utils", "crates/rende-cameras", "crates/rende-maths", "crates/rende-fs",
+  "crates/rende-utils",
+  "crates/rende-cameras",
+  "crates/rende-maths",
+  "crates/rende-fs",
 ]

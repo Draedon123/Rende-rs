@@ -68,3 +68,31 @@ async fn js_fetch(path: &str) -> std::io::Result<Response> {
 
   Ok(response)
 }
+
+#[cfg(test)]
+mod tests {
+  use super::*;
+
+  #[cfg(target_arch = "wasm32")]
+  use wasm_bindgen_test::*;
+  #[cfg(target_arch = "wasm32")]
+  wasm_bindgen_test_configure!(run_in_browser);
+
+  #[cfg_attr(not(target_arch = "wasm32"), tokio::test)]
+  #[cfg_attr(target_arch = "wasm32", wasm_bindgen_test)]
+  async fn read_to_string() {
+    let path = "./test_assets/foo.txt";
+    let file_contents = read_to_string_async(path).await.unwrap();
+
+    assert_eq!(file_contents, String::from("bar"));
+  }
+
+  #[cfg_attr(not(target_arch = "wasm32"), tokio::test)]
+  #[cfg_attr(target_arch = "wasm32", wasm_bindgen_test)]
+  async fn read_binary() {
+    let path = "./test_assets/binary";
+    let file_contents = read_async(path).await.unwrap();
+
+    assert_eq!(file_contents, vec![1, 2, 3]);
+  }
+}
