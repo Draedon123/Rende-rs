@@ -1,4 +1,8 @@
-use std::{hash::Hash, marker::PhantomData};
+use std::{
+  hash::Hash,
+  marker::PhantomData,
+  sync::{Arc, mpsc},
+};
 
 use crate::{
   managers::{
@@ -6,19 +10,24 @@ use crate::{
     sampler::{SamplerDescriptorNoLabel, SamplerManager},
   },
   rendering::{
-    Texture,
+    Texture, TextureBuilder,
     materials::Material,
     meshes::{GpuMesh, MeshData},
     sampler::TextureSamplerBuilder,
   },
 };
 
+use anyhow::anyhow;
+
 pub struct AssetManager {
   meshes: AssetManagerSingle<MeshHandle, GpuMesh>,
-  textures: AssetManagerSingle<TextureHandle, Texture>,
+  textures: AssetManagerSingle<TextureHandle, TextureStatus>,
   materials: AssetManagerSingle<MaterialHandle, Box<dyn Material>>,
   samplers: SamplerManager,
   default_sampler_descriptor: SamplerDescriptorNoLabel,
+
+  tx: mpsc::Sender<(AssetHandle<TextureHandle>, TextureStatus)>,
+  rx: mpsc::Receiver<(AssetHandle<TextureHandle>, TextureStatus)>,
 }
 
 impl AssetManager {
@@ -30,12 +39,16 @@ impl AssetManager {
       .get_or_create_sampler_with_descriptor(Some("Default"), device, default_sampler_descriptor)
       .expect("Default sampler should be valid");
 
+    let (tx, rx) = mpsc::channel::<(AssetHandle<TextureHandle>, TextureStatus)>();
+
     Self {
       meshes: AssetManagerSingle::new(),
       textures: AssetManagerSingle::new(),
       materials: AssetManagerSingle::new(),
       samplers,
       default_sampler_descriptor,
+      tx,
+      rx,
     }
   }
 
@@ -51,7 +64,85 @@ impl AssetManager {
   }
 
   pub fn add_texture(&mut self, texture: Texture) -> AssetHandle<TextureHandle> {
-    self.textures.add(texture)
+    self.textures.add(TextureStatus::Loaded(texture))
+  }
+
+  pub(crate) fn check_loaded_textures(&mut self) {
+    while let Ok((handle, result)) = self.rx.try_recv() {
+      if let TextureStatus::Failed(error) = &result {
+        log::error!("Failed to load texture: {}", error);
+      }
+
+      #[cfg(debug_assertions)]
+      if result.is_loading() {
+        log::error!("AssetManager::check_loaded_textures: texture should not be in Loading state");
+        continue;
+      }
+
+      self.textures.set(handle, result);
+    }
+  }
+
+  pub fn load_texture_from_path(
+    &mut self,
+    path: String,
+    device: Arc<wgpu::Device>,
+  ) -> anyhow::Result<AssetHandle<TextureHandle>> {
+    let handle = self.textures.add(TextureStatus::Loading);
+    let tx = self.tx.clone();
+
+    #[cfg(not(target_arch = "wasm32"))]
+    {
+      std::thread::Builder::new()
+        .name(format!("Texture Loader: {path}"))
+        .spawn(move || {
+          pollster::block_on(Self::load_texture_from_path_async(
+            tx, &path, handle, device,
+          ));
+        })
+        .unwrap();
+    }
+
+    #[cfg(target_arch = "wasm32")]
+    {
+      wasm_bindgen_futures::spawn_local(async move {
+        Self::load_texture_from_path_async(tx, &path, handle, device).await;
+      });
+    }
+
+    Ok(handle)
+  }
+
+  async fn load_texture_from_path_async(
+    tx: mpsc::Sender<(AssetHandle<TextureHandle>, TextureStatus)>,
+    path: &str,
+    handle: AssetHandle<TextureHandle>,
+    device: Arc<wgpu::Device>,
+  ) {
+    #[cfg(not(target_arch = "wasm32"))]
+    let file_contents = pollster::block_on(rende_fs::read_async(path));
+    #[cfg(target_arch = "wasm32")]
+    let file_contents = rende_fs::read_async(path).await;
+
+    match file_contents {
+      Ok(data) => {
+        let texture = TextureBuilder::from_image(&data).and_then(|builder| builder.build(device));
+
+        match texture {
+          Ok(texture) => {
+            tx.send((handle, TextureStatus::Loaded(texture))).unwrap();
+          }
+          Err(error) => {
+            tx.send((handle, TextureStatus::Failed(anyhow!(error))))
+              .unwrap();
+          }
+        };
+      }
+      Err(error) => {
+        tx.send((handle, TextureStatus::Failed(anyhow!(error))))
+          .unwrap();
+      }
+    };
   }
 
   pub fn add_material<M: Material>(&mut self, material: M) -> AssetHandle<MaterialHandle> {
@@ -63,7 +154,10 @@ impl AssetManager {
   }
 
   pub fn get_texture(&self, handle: &AssetHandle<TextureHandle>) -> Option<&Texture> {
-    self.textures.get(handle)
+    self
+      .textures
+      .get(handle)
+      .and_then(|texture| texture.inner_texture())
   }
 
   pub fn get_material(&self, handle: &AssetHandle<MaterialHandle>) -> Option<&dyn Material> {
@@ -161,6 +255,10 @@ impl<K: Hash + Eq + Copy, V> AssetManagerSingle<K, V> {
     handle
   }
 
+  pub fn set(&mut self, handle: AssetHandle<K>, item: V) -> Option<V> {
+    self.items.insert(handle, item)
+  }
+
   pub fn get(&self, handle: &AssetHandle<K>) -> Option<&V> {
     self.items.get(handle)
   }
@@ -169,7 +267,7 @@ impl<K: Hash + Eq + Copy, V> AssetManagerSingle<K, V> {
     self.items.remove(handle)
   }
 
-  #[allow(dead_code)]
+  #[cfg_attr(debug_assertions, allow(dead_code))]
   pub fn iter(&self) -> hashbrown::hash_map::Iter<'_, AssetHandle<K>, V> {
     self.items.iter()
   }
@@ -178,6 +276,25 @@ impl<K: Hash + Eq + Copy, V> AssetManagerSingle<K, V> {
 impl<K: Hash + Eq + Copy, V> Default for AssetManagerSingle<K, V> {
   fn default() -> Self {
     Self::new()
+  }
+}
+
+pub enum TextureStatus {
+  Loaded(Texture),
+  Loading,
+  Failed(anyhow::Error),
+}
+
+impl TextureStatus {
+  pub fn inner_texture(&self) -> Option<&Texture> {
+    match self {
+      Self::Loaded(texture) => Some(texture),
+      Self::Failed(_) | Self::Loading => None,
+    }
+  }
+
+  pub fn is_loading(&self) -> bool {
+    matches!(self, Self::Loading)
   }
 }
 

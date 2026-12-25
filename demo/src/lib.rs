@@ -7,7 +7,6 @@ use rende_rs::{
   macros::Component,
   maths::Transform,
   rendering::{
-    TextureBuilder,
     materials::PbrMaterial,
     meshes::{
       MeshRenderer,
@@ -80,7 +79,7 @@ fn initialise_scene(renderer: &mut Renderer) {
   );
 
   let pavement_texture = renderer
-    .add_unbuilt_texture(TextureBuilder::from_image(include_bytes!("assets/pavement.jpg")).unwrap())
+    .add_texture_by_path("./assets/pavement.jpg")
     .unwrap();
   let pavement_material = renderer.add_material(
     PbrMaterial::builder()

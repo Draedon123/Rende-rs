@@ -1,3 +1,5 @@
+use std::ops::Deref;
+
 use anyhow::{Context, anyhow};
 
 pub struct Texture {
@@ -6,7 +8,10 @@ pub struct Texture {
 
 // TODO: mips, multisampling, texture arrays
 impl Texture {
-  pub fn new(device: &wgpu::Device, descriptor: wgpu::TextureDescriptor) -> Self {
+  pub fn new(
+    device: impl Deref<Target = wgpu::Device>,
+    descriptor: wgpu::TextureDescriptor,
+  ) -> Self {
     let raw = device.create_texture(&descriptor);
 
     Self { raw }
@@ -145,7 +150,7 @@ impl<'a> TextureBuilder<'a> {
     self
   }
 
-  pub fn build(self, device: &wgpu::Device) -> anyhow::Result<Texture> {
+  pub fn build(self, device: impl Deref<Target = wgpu::Device>) -> anyhow::Result<Texture> {
     self.validate().with_context(|| {
       format!(
         "TextureBuilder::build validation failed for Texture with label: {:?}",
@@ -175,9 +180,9 @@ impl<'a> TextureBuilder<'a> {
       texture_binding_view_dimension: self.texture_binding_view_dimension,
     };
 
-    let texture = Texture::new(device, descriptor);
+    let texture = Texture::new(device.deref(), descriptor);
 
-    texture.write(device, &self.data);
+    texture.write(device.deref(), &self.data);
 
     Ok(texture)
   }

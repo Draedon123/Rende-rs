@@ -43,7 +43,7 @@ impl RenderPipelineManager {
     vertex_layout: VertexLayout,
     device: &wgpu::Device,
     asset_manager: &AssetManager,
-  ) -> anyhow::Result<(&wgpu::RenderPipeline, &wgpu::BindGroup)> {
+  ) -> anyhow::Result<Option<(&wgpu::RenderPipeline, &wgpu::BindGroup)>> {
     let config = Self::pipeline_config(vertex_layout, material)?;
 
     let shader_entry = self.shaders.entry(config.shader);
@@ -51,17 +51,19 @@ impl RenderPipelineManager {
       entry.insert(material.shader().compile(device)?);
     }
 
-    self
-      .bind_groups
-      .entry(config.bind_group_layout)
-      .or_insert_with(|| {
-        let layout = device.create_bind_group_layout(&material.bind_group_layout_descriptor());
-        let bind_group = material.bind_group(device, &layout, asset_manager);
+    if !self.bind_groups.contains_key(&config.bind_group_layout) {
+      let layout = device.create_bind_group_layout(&material.bind_group_layout_descriptor());
+      let bind_group = material.bind_group(device, &layout, asset_manager);
 
-        (layout, bind_group)
-      });
+      match bind_group {
+        Some(bind_group) => self
+          .bind_groups
+          .insert(config.bind_group_layout, (layout, bind_group)),
+        None => return Ok(None),
+      };
+    };
 
-    self.get_or_create_from_config(config, device)
+    self.get_or_create_from_config(config, device).map(Some)
   }
 
   pub fn get_or_create_from_config(

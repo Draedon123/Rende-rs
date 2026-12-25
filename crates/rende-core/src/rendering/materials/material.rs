@@ -15,7 +15,7 @@ pub trait Material: 'static {
     device: &wgpu::Device,
     bind_group_layout: &wgpu::BindGroupLayout,
     asset_manager: &AssetManager,
-  ) -> wgpu::BindGroup;
+  ) -> Option<wgpu::BindGroup>;
   fn bind_group_layout_descriptor(&self) -> wgpu::BindGroupLayoutDescriptor<'_>;
   fn bind_group_id(&self) -> BindGroupLayoutId;
   /// Used only for warnings in debug builds

@@ -19,7 +19,7 @@ use crate::{
 
 pub struct Renderer {
   surface: wgpu::Surface<'static>,
-  device: wgpu::Device,
+  device: Arc<wgpu::Device>,
   queue: wgpu::Queue,
   config: wgpu::SurfaceConfiguration,
   is_surface_configured: bool,
@@ -182,7 +182,7 @@ impl Renderer {
 
     Ok(Self {
       surface,
-      device,
+      device: Arc::new(device),
       queue,
       config,
       is_surface_configured: false,
@@ -229,11 +229,21 @@ impl Renderer {
     &mut self,
     builder: TextureBuilder,
   ) -> anyhow::Result<AssetHandle<TextureHandle>> {
-    Ok(self.asset_manager.add_texture(builder.build(&self.device)?))
+    Ok(
+      self
+        .asset_manager
+        .add_texture(builder.build(self.device.clone())?),
+    )
   }
 
   pub fn add_texture(&mut self, texture: Texture) -> AssetHandle<TextureHandle> {
     self.asset_manager.add_texture(texture)
+  }
+
+  pub fn add_texture_by_path(&mut self, path: &str) -> anyhow::Result<AssetHandle<TextureHandle>> {
+    self
+      .asset_manager
+      .load_texture_from_path(String::from(path), self.device.clone())
   }
 
   pub fn add_material<M: Material>(&mut self, material: M) -> AssetHandle<MaterialHandle> {
@@ -275,9 +285,24 @@ impl Renderer {
   }
 
   pub fn update(&mut self, event_loop: &winit::event_loop::ActiveEventLoop) -> f32 {
-    let camera = self.world.query_single::<&mut rende_cameras::Camera>();
+    self.asset_manager.check_loaded_textures();
+
     let now = web_time::Instant::now();
     let dt_s = (now - self.last_frame).as_secs_f32();
+
+    self.try_update_camera(dt_s);
+
+    if self.keyboard_manager.pressed(&KeyCode::Escape) {
+      event_loop.exit();
+    }
+
+    self.last_frame = now;
+
+    dt_s
+  }
+
+  fn try_update_camera(&mut self, dt_s: f32) {
+    let camera = self.world.query_single::<&mut rende_cameras::Camera>();
 
     if let Some((_, camera)) = camera {
       #[allow(irrefutable_let_patterns)]
@@ -343,15 +368,7 @@ impl Renderer {
       }
 
       camera.look_at(Vec3::ZERO);
-    }
-
-    if self.keyboard_manager.pressed(&KeyCode::Escape) {
-      event_loop.exit();
-    }
-
-    self.last_frame = now;
-
-    dt_s
+    };
   }
 
   pub fn render(&mut self) -> anyhow::Result<()> {
@@ -422,11 +439,6 @@ impl Renderer {
 
     for (i, (_, mesh_renderer)) in meshes.enumerate() {
       let Some(material) = self.asset_manager.get_material(&mesh_renderer.material) else {
-        log::error!(
-          "Material \"{:?}\" not found for mesh renderer with label \"{:?}\"",
-          mesh_renderer.material,
-          mesh_renderer.label
-        );
         continue;
       };
 
@@ -448,7 +460,8 @@ impl Renderer {
           &self.device,
           &self.asset_manager,
         ) {
-        Ok(data) => data,
+        Ok(Some(data)) => data,
+        Ok(None) => continue,
         Err(error) => {
           log::error!(
             "Error while rendering mesh renderer with label \"{:?}\": Failed to get render pipeline and bind groups: {error}",

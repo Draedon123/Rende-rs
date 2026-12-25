@@ -29,8 +29,8 @@ impl Material for PbrMaterial {
     device: &wgpu::Device,
     bind_group_layout: &wgpu::BindGroupLayout,
     asset_manager: &AssetManager,
-  ) -> wgpu::BindGroup {
-    let diffuse_texture = asset_manager.get_texture(&self.diffuse_texture).unwrap();
+  ) -> Option<wgpu::BindGroup> {
+    let diffuse_texture = asset_manager.get_texture(&self.diffuse_texture)?;
 
     let diffuse_sampler_handle = self
       .diffuse_sampler
@@ -44,7 +44,7 @@ impl Material for PbrMaterial {
       .raw
       .create_view(&wgpu::TextureViewDescriptor::default());
 
-    device.create_bind_group(&wgpu::BindGroupDescriptor {
+    Some(device.create_bind_group(&wgpu::BindGroupDescriptor {
       label: Some("PBR Material Bind Group"),
       layout: bind_group_layout,
       entries: &[
@@ -57,7 +57,7 @@ impl Material for PbrMaterial {
           resource: wgpu::BindingResource::Sampler(diffuse_sampler),
         },
       ],
-    })
+    }))
   }
 
   fn bind_group_layout_descriptor(&self) -> wgpu::BindGroupLayoutDescriptor<'_> {

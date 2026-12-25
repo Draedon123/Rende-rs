@@ -10,7 +10,7 @@ use web_sys::{Request, RequestInit, Response};
 pub async fn read_to_string_async(path: &str) -> std::io::Result<String> {
   #[cfg(not(target_arch = "wasm32"))]
   {
-    tokio::fs::read_to_string(path).await
+    std::fs::read_to_string(path)
   }
 
   #[cfg(target_arch = "wasm32")]
@@ -31,7 +31,7 @@ pub async fn read_to_string_async(path: &str) -> std::io::Result<String> {
 pub async fn read_async(path: &str) -> std::io::Result<Vec<u8>> {
   #[cfg(not(target_arch = "wasm32"))]
   {
-    tokio::fs::read(path).await
+    std::fs::read(path)
   }
 
   #[cfg(target_arch = "wasm32")]
