@@ -95,7 +95,7 @@ fn initialise_scene(renderer: &mut Renderer) {
         Some(String::from("Spinning Cube 1")),
         cube_mesh,
         pavement_material,
-        Transform::new_with_position(Vec3::new(-1.5, 0.0, -1.5)),
+        Transform::from_xyz(-1.5, 0.0, -1.5),
       ),
     ),
     (
@@ -104,7 +104,7 @@ fn initialise_scene(renderer: &mut Renderer) {
         Some(String::from("Spinning Cube 2")),
         cube_mesh,
         pavement_material,
-        Transform::new_with_position(Vec3::new(1.5, 0.0, 1.5)),
+        Transform::from_xyz(1.5, 0.0, 1.5),
       ),
     ),
   ];
@@ -116,7 +116,7 @@ fn initialise_scene(renderer: &mut Renderer) {
         Some(String::from("Bobbing Sphere 1")),
         sphere_mesh,
         pavement_material,
-        Transform::new_with_position(Vec3::new(-1.5, 0.0, 1.5)),
+        Transform::from_xyz(-1.5, 0.0, 1.5),
       ),
     ),
     (
@@ -125,7 +125,7 @@ fn initialise_scene(renderer: &mut Renderer) {
         Some(String::from("Bobbing Sphere 2")),
         sphere_mesh,
         pavement_material,
-        Transform::new_with_position(Vec3::new(1.5, 0.0, -1.5)),
+        Transform::from_xyz(1.5, 0.0, -1.5),
       ),
     ),
   ];
@@ -155,7 +155,7 @@ fn initialise_scene(renderer: &mut Renderer) {
       .build(),
   );
 
-  let floor_transform = Transform::new_with_position(Vec3::new(0.0, -2.0, 0.0));
+  let floor_transform = Transform::from_position(Vec3::new(0.0, -2.0, 0.0));
 
   renderer.world.spawn_with(MeshRenderer::new(
     Some(String::from("Floor Plane (Top)")),
@@ -174,7 +174,7 @@ fn initialise_scene(renderer: &mut Renderer) {
 
 fn initialise_camera(world: &mut World) {
   world.spawn_with(Camera::new(
-    Transform::new_with_position(Vec3::new(0.0, 0.0, -5.0)),
+    Transform::from_position(Vec3::new(0.0, 0.0, -5.0)),
     Projection::Perspective {
       vertical_fov_deg: 60.0,
       // will be automatically set by the engine

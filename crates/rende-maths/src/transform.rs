@@ -39,17 +39,22 @@ impl Transform {
   }
 
   /// Creates a new [`Transform`] with position `position`
-  pub fn new_with_position(position: Vec3) -> Self {
+  pub fn from_position(position: Vec3) -> Self {
     Self::new(position, Quat::IDENTITY, Vec3::ONE)
   }
 
+  /// Creates a new [`Transform`] with position `(x, y, z)`
+  pub fn from_xyz(x: f32, y: f32, z: f32) -> Self {
+    Self::from_position(Vec3::new(x, y, z))
+  }
+
   /// Creates a new [`Transform`] with rotation `rotation`. `rotation` must be normalised
-  pub fn new_with_rotation(rotation: Quat) -> Self {
+  pub fn from_rotation(rotation: Quat) -> Self {
     Self::new(Vec3::ZERO, rotation, Vec3::ONE)
   }
 
   /// Creates a new [`Transform`] with scale `scale`. Every component of `scale` must be positive
-  pub fn new_with_scale(scale: Vec3) -> Self {
+  pub fn from_scale(scale: Vec3) -> Self {
     Self::new(Vec3::ZERO, Quat::IDENTITY, scale)
   }
 
