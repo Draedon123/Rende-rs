@@ -9,9 +9,5 @@ pub use rende_maths as maths;
 
 pub use renderer::Renderer;
 
-use buffer_allocator::BufferAllocator;
-
-mod asset_manager;
-mod buffer_allocator;
-mod render_pipeline_manager;
+mod managers;
 mod renderer;

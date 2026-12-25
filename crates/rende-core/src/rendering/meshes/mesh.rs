@@ -1,5 +1,6 @@
 use crate::{
-  BufferAllocator, buffer_allocator::BufferHandle, rendering::meshes::vertex::VertexLayout,
+  managers::{BufferAllocator, BufferHandle},
+  rendering::meshes::vertex::VertexLayout,
 };
 
 #[derive(Debug, PartialEq, Eq)]

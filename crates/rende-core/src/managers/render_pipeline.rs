@@ -2,7 +2,7 @@ use hashbrown::hash_map::Entry;
 use naga::FastHashMap;
 
 use crate::{
-  asset_manager::AssetManager,
+  managers::AssetManager,
   rendering::{materials::Material, meshes::vertex::VertexLayout},
 };
 

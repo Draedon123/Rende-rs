@@ -3,7 +3,7 @@ use rende_ecs::Component;
 use rende_macros::Component;
 use rende_maths::Transform;
 
-use crate::asset_manager::{AssetHandle, MaterialHandle, MeshHandle};
+use crate::managers::{AssetHandle, MaterialHandle, MeshHandle};
 
 #[derive(Component)]
 pub struct MeshRenderer {

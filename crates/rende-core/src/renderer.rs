@@ -6,10 +6,10 @@ use rende_utils::KeyboardManager;
 use winit::{keyboard::KeyCode, window::Window};
 
 use crate::{
-  BufferAllocator,
-  asset_manager::{AssetHandle, AssetManager, MaterialHandle, MeshHandle, TextureHandle},
-  buffer_allocator::BufferHandle,
-  render_pipeline_manager::RenderPipelineManager,
+  managers::{
+    AssetHandle, AssetManager, BufferAllocator, BufferHandle, MaterialHandle, MeshHandle,
+    TextureHandle, render_pipeline::RenderPipelineManager,
+  },
   rendering::{
     Texture, TextureBuilder,
     materials::Material,
