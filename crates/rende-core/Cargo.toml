@@ -4,10 +4,11 @@ version = "0.1.0"
 edition = "2024"
 
 [dependencies]
-rende-ecs = { path = "../rende-ecs" }
 rende-cameras = { path = "../rende-cameras" }
-rende-maths = { path = "../rende-maths" }
+rende-ecs = { path = "../rende-ecs" }
+rende-fs = { path = "../rende-fs" }
 rende-macros = { path = "../rende-macros" }
+rende-maths = { path = "../rende-maths" }
 rende-utils = { path = "../rende-utils" }
 
 anyhow = "1.0.105"
