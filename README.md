@@ -22,6 +22,6 @@ An example application built with Rende can be found [here](https://rende-rs.dra
 
 # License
 
-This project is licensed under the [MIT License](https://opensource.org/license/MIT).
-
-The [pavement texture](demo/src/assets/pavement.jpg) is from [Poly Haven](https://polyhaven.com/a/pavement_03) and is licensed under [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/).
+- This repository is licensed under the [MIT License](https://opensource.org/license/MIT). Per-file exceptions can be found below.
+- The [pavement texture](demo/assets/pavement.jpg) is from [Poly Haven](https://polyhaven.com/a/pavement_03) and is licensed under [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/).
+- The original [dragon model](demo/assets/stanford_dragon.obj) is courtesy of the [Stanford Computer Graphics Laboratory](https://graphics.stanford.edu/data/3Dscanrep/). This repository uses a compressed version from the [common-3d-test-models](https://github.com/alecjacobson/common-3d-test-models) GitHub repository by [Alec Jacobson](https://github.com/alecjacobson). Neither version of the dragon model is explicitly licensed.
