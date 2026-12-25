@@ -267,7 +267,7 @@ impl<K: Hash + Eq + Copy, V> AssetManagerSingle<K, V> {
     self.items.remove(handle)
   }
 
-  #[cfg_attr(debug_assertions, allow(dead_code))]
+  #[cfg_attr(not(debug_assertions), allow(dead_code))]
   pub fn iter(&self) -> hashbrown::hash_map::Iter<'_, AssetHandle<K>, V> {
     self.items.iter()
   }
@@ -293,6 +293,7 @@ impl TextureStatus {
     }
   }
 
+  #[cfg_attr(not(debug_assertions), allow(dead_code))]
   pub fn is_loading(&self) -> bool {
     matches!(self, Self::Loading)
   }

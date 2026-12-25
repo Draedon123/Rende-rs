@@ -182,6 +182,7 @@ impl Renderer {
 
     Ok(Self {
       surface,
+      #[cfg_attr(target_arch = "wasm32", allow(clippy::arc_with_non_send_sync))]
       device: Arc::new(device),
       queue,
       config,
