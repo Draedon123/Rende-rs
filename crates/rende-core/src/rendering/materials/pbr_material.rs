@@ -88,9 +88,15 @@ impl Material for PbrMaterial {
     BindGroupLayoutId("Rende_PBR_Material")
   }
 
-  #[cfg(debug_assertions)]
   fn textures_used(&self) -> Vec<AssetHandle<TextureHandle>> {
     vec![self.diffuse_texture]
+  }
+
+  fn samplers_used(&self) -> Vec<AssetHandle<SamplerHandle>> {
+    match self.diffuse_sampler {
+      Some(sampler) => vec![sampler],
+      None => Vec::new(),
+    }
   }
 }
 

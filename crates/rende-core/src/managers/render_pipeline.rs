@@ -2,14 +2,14 @@ use hashbrown::hash_map::Entry;
 use naga::FastHashMap;
 
 use crate::{
-  managers::AssetManager,
+  managers::{AssetHandle, AssetManager, SamplerHandle, TextureHandle},
   rendering::{materials::Material, meshes::vertex::VertexLayout},
 };
 
 pub struct RenderPipelineManager {
   pipelines: FastHashMap<RenderPipelineConfig, wgpu::RenderPipeline>,
   shaders: FastHashMap<ShaderId, wgpu::ShaderModule>,
-  bind_groups: FastHashMap<BindGroupLayoutId, (wgpu::BindGroupLayout, wgpu::BindGroup)>,
+  bind_groups: FastHashMap<RenderPipelineConfig, (wgpu::BindGroupLayout, wgpu::BindGroup)>,
   texture_format: wgpu::TextureFormat,
 }
 
@@ -34,6 +34,8 @@ impl RenderPipelineManager {
       shader: shader_id,
       bind_group_layout: bind_group_id,
       vertex_layout,
+      textures: material.textures_used(),
+      samplers: material.samplers_used(),
     })
   }
 
@@ -51,14 +53,14 @@ impl RenderPipelineManager {
       entry.insert(material.shader().compile(device)?);
     }
 
-    if !self.bind_groups.contains_key(&config.bind_group_layout) {
+    if !self.bind_groups.contains_key(&config) {
       let layout = device.create_bind_group_layout(&material.bind_group_layout_descriptor());
       let bind_group = material.bind_group(device, &layout, asset_manager);
 
       match bind_group {
         Some(bind_group) => self
           .bind_groups
-          .insert(config.bind_group_layout, (layout, bind_group)),
+          .insert(config.clone(), (layout, bind_group)),
         None => return Ok(None),
       };
     };
@@ -78,7 +80,7 @@ impl RenderPipelineManager {
     }
 
     let pipeline = self.pipelines.get(&config).unwrap();
-    let bind_group = &self.bind_groups.get(&config.bind_group_layout).unwrap().1;
+    let bind_group = &self.bind_groups.get(&config).unwrap().1;
 
     Ok((pipeline, bind_group))
   }
@@ -119,14 +121,10 @@ impl RenderPipelineManager {
       ],
     });
 
-    let (bind_group_layout_1, _) =
-      self
-        .bind_groups
-        .get(&config.bind_group_layout)
-        .ok_or(anyhow::anyhow!(
-          "Bind group layout with ID \"{}\" not found",
-          config.bind_group_layout.0
-        ))?;
+    let (bind_group_layout_1, _) = self.bind_groups.get(config).ok_or(anyhow::anyhow!(
+      "Bind group layout with ID \"{}\" not found",
+      config.bind_group_layout.0
+    ))?;
 
     let pipeline_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
       label: Some(config.bind_group_layout.0),
@@ -188,6 +186,8 @@ pub struct RenderPipelineConfig {
   shader: ShaderId,
   bind_group_layout: BindGroupLayoutId,
   vertex_layout: VertexLayout,
+  textures: Vec<AssetHandle<TextureHandle>>,
+  samplers: Vec<AssetHandle<SamplerHandle>>,
 }
 
 #[derive(Clone, Copy, Debug, Hash, PartialEq, Eq)]

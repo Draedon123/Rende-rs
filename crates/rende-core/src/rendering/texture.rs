@@ -227,14 +227,28 @@ impl<'a> TextureBuilder<'a> {
       .to_rgba8();
 
     Ok(
-      TextureBuilder::new()
+      Self::new()
         .width(image.width())
         .height(image.height())
-        // TODO: customisable formats
+        // TODO: customisable formats and usages
         .format(wgpu::TextureFormat::Rgba8UnormSrgb)
         .usages(wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST)
         .data(image.into_raw()),
     )
+  }
+
+  /// Creates a 1x1 texture from the provided `rbg` values. `r`, `g`, and `b` should be in the
+  /// range [0, 255]
+  pub fn from_rgb(r: u8, g: u8, b: u8) -> Self {
+    let data: Vec<u8> = vec![r, g, b, 255];
+
+    Self::new()
+      .width(1)
+      .height(1)
+      // TODO: customisable formats and usages
+      .format(wgpu::TextureFormat::Rgba8UnormSrgb)
+      .usages(wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST)
+      .data(data)
   }
 }
 

@@ -7,6 +7,7 @@ use rende_rs::{
   macros::Component,
   maths::Transform,
   rendering::{
+    TextureBuilder,
     materials::PbrMaterial,
     meshes::{
       MeshRenderer,
@@ -133,6 +134,16 @@ fn initialise_scene(renderer: &mut Renderer) {
   renderer.world.spawn_batch(spinning_cubes.into_iter());
   renderer.world.spawn_batch(bobbing_spheres.into_iter());
 
+  let floor_texture = renderer
+    .add_unbuilt_texture(TextureBuilder::from_rgb(127, 127, 127).label("Floor Texture"))
+    .unwrap();
+  let floor_material = renderer.add_material(
+    PbrMaterial::builder()
+      .diffuse_texture(floor_texture)
+      .build()
+      .unwrap(),
+  );
+
   let floor_top = renderer.add_mesh(
     Some("Floor Plane Mesh (Top)"),
     Plane::new(10.0, 10.0, 10, 10, Vec3::Y, 0.0)
@@ -160,14 +171,14 @@ fn initialise_scene(renderer: &mut Renderer) {
   renderer.world.spawn_with(MeshRenderer::new(
     Some(String::from("Floor Plane (Top)")),
     floor_top,
-    pavement_material,
+    floor_material,
     floor_transform.clone(),
   ));
 
   renderer.world.spawn_with(MeshRenderer::new(
     Some(String::from("Floor Plane (Bottom)")),
     floor_bottom,
-    pavement_material,
+    floor_material,
     floor_transform,
   ));
 }

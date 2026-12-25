@@ -70,7 +70,8 @@ impl AssetManager {
   pub(crate) fn check_loaded_textures(&mut self) {
     while let Ok((handle, result)) = self.rx.try_recv() {
       if let TextureStatus::Failed(error) = &result {
-        log::error!("Failed to load texture: {}", error);
+        log::error!("Failed to load texture: {error}");
+        self.textures.remove(&handle);
       }
 
       #[cfg(debug_assertions)]
@@ -267,7 +268,7 @@ impl<K: Hash + Eq + Copy, V> AssetManagerSingle<K, V> {
     self.items.remove(handle)
   }
 
-  #[cfg_attr(not(debug_assertions), allow(dead_code))]
+  #[cfg_attr(not(debug_assertions), allow(unused))]
   pub fn iter(&self) -> hashbrown::hash_map::Iter<'_, AssetHandle<K>, V> {
     self.items.iter()
   }
@@ -293,7 +294,7 @@ impl TextureStatus {
     }
   }
 
-  #[cfg_attr(not(debug_assertions), allow(dead_code))]
+  #[cfg_attr(not(debug_assertions), allow(unused))]
   pub fn is_loading(&self) -> bool {
     matches!(self, Self::Loading)
   }

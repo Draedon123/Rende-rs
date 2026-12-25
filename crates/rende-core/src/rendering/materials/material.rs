@@ -1,10 +1,11 @@
 use crate::{
-  managers::AssetManager,
-  managers::render_pipeline::{BindGroupLayoutId, ShaderId},
+  managers::{
+    AssetManager, SamplerHandle,
+    render_pipeline::{BindGroupLayoutId, ShaderId},
+  },
   rendering::materials::shaders::Shader,
 };
 
-#[cfg(debug_assertions)]
 use crate::managers::{AssetHandle, TextureHandle};
 
 pub trait Material: 'static {
@@ -18,9 +19,6 @@ pub trait Material: 'static {
   ) -> Option<wgpu::BindGroup>;
   fn bind_group_layout_descriptor(&self) -> wgpu::BindGroupLayoutDescriptor<'_>;
   fn bind_group_id(&self) -> BindGroupLayoutId;
-  /// Used only for warnings in debug builds
-  #[cfg(debug_assertions)]
-  fn textures_used(&self) -> Vec<AssetHandle<TextureHandle>> {
-    Vec::new()
-  }
+  fn textures_used(&self) -> Vec<AssetHandle<TextureHandle>>;
+  fn samplers_used(&self) -> Vec<AssetHandle<SamplerHandle>>;
 }
