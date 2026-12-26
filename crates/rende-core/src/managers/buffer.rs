@@ -26,7 +26,7 @@ impl BufferAllocator {
   ) -> AssetHandle<GpuBuffer> {
     let buffer = GpuBuffer::new(label, device, size, usage);
 
-    self.buffers.add(buffer)
+    self.buffers.add_loaded(buffer)
   }
 
   pub fn create_with_data(
@@ -38,11 +38,11 @@ impl BufferAllocator {
   ) -> AssetHandle<GpuBuffer> {
     let buffer = GpuBuffer::with_data(label, device, data, usage);
 
-    self.buffers.add(buffer)
+    self.buffers.add_loaded(buffer)
   }
 
   pub fn get(&self, handle: &AssetHandle<GpuBuffer>) -> Option<&GpuBuffer> {
-    self.buffers.get(handle)
+    self.buffers.try_get(handle)
   }
 
   /// Does not submit queue

@@ -2,7 +2,7 @@ use std::fmt::Debug;
 
 use crate::{
   managers::{
-    Asset, AssetManager,
+    AssetManager,
     render_pipeline::{BindGroupLayoutId, ShaderId},
   },
   rendering::{Texture, materials::shaders::Shader},
@@ -21,6 +21,6 @@ pub trait Material: 'static + Debug {
   ) -> Option<wgpu::BindGroup>;
   fn bind_group_layout_descriptor(&self) -> wgpu::BindGroupLayoutDescriptor<'_>;
   fn bind_group_id(&self) -> BindGroupLayoutId;
-  fn textures_used(&self) -> Vec<AssetHandle<Asset<Texture>>>;
+  fn textures_used(&self) -> Vec<AssetHandle<Texture>>;
   fn samplers_used(&self) -> Vec<AssetHandle<wgpu::Sampler>>;
 }

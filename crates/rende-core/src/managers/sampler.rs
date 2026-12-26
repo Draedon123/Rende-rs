@@ -45,7 +45,7 @@ impl SamplerManager {
     &self,
     handle: &AssetHandle<wgpu::Sampler>,
   ) -> Option<&SamplerDescriptorNoLabel> {
-    self.descriptors.get(handle)
+    self.descriptors.try_get(handle)
   }
 
   pub fn get_or_create_sampler_with_descriptor(
@@ -62,7 +62,7 @@ impl SamplerManager {
     };
 
     let sampler = Self::create(label, device, descriptor)?;
-    let handle = self.descriptors.add(descriptor);
+    let handle = self.descriptors.add_loaded(descriptor);
 
     self.samplers.insert(descriptor, sampler);
     self.sampler_handles.insert(descriptor, handle);

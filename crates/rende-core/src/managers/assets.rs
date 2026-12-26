@@ -22,13 +22,13 @@ use anyhow::anyhow;
 
 pub struct AssetManager {
   meshes: AssetManagerSingle<GpuMesh>,
-  textures: AssetManagerSingle<Asset<Texture>>,
+  textures: AssetManagerSingle<Texture>,
   materials: AssetManagerSingle<Box<dyn Material>, dyn Material>,
   samplers: SamplerManager,
   default_sampler_descriptor: SamplerDescriptorNoLabel,
 
-  tx: mpsc::Sender<(AssetHandle<Asset<Texture>>, Asset<Texture>)>,
-  rx: mpsc::Receiver<(AssetHandle<Asset<Texture>>, Asset<Texture>)>,
+  tx: mpsc::Sender<(AssetHandle<Texture>, Asset<Texture>)>,
+  rx: mpsc::Receiver<(AssetHandle<Texture>, Asset<Texture>)>,
 }
 
 impl AssetManager {
@@ -40,7 +40,7 @@ impl AssetManager {
       .get_or_create_sampler_with_descriptor(Some("Default"), device, default_sampler_descriptor)
       .expect("Default sampler should be valid");
 
-    let (tx, rx) = mpsc::channel::<(AssetHandle<Asset<Texture>>, Asset<Texture>)>();
+    let (tx, rx) = mpsc::channel::<(AssetHandle<Texture>, Asset<Texture>)>();
 
     Self {
       meshes: AssetManagerSingle::new(),
@@ -61,11 +61,11 @@ impl AssetManager {
     buffer_allocator: &mut BufferAllocator,
   ) -> AssetHandle<GpuMesh> {
     let gpu_mesh = GpuMesh::new(label, mesh, device, buffer_allocator);
-    self.meshes.add(gpu_mesh)
+    self.meshes.add_loaded(gpu_mesh)
   }
 
-  pub fn add_texture(&mut self, texture: Texture) -> AssetHandle<Asset<Texture>> {
-    self.textures.add(Asset::Loaded(texture))
+  pub fn add_texture(&mut self, texture: Texture) -> AssetHandle<Texture> {
+    self.textures.add_loaded(texture)
   }
 
   pub(crate) fn check_loaded_textures(&mut self) {
@@ -89,8 +89,8 @@ impl AssetManager {
     &mut self,
     path: String,
     device: Arc<wgpu::Device>,
-  ) -> anyhow::Result<AssetHandle<Asset<Texture>>> {
-    let handle = self.textures.add(Asset::Loading);
+  ) -> anyhow::Result<AssetHandle<Texture>> {
+    let handle = self.textures.new_unloaded();
     let tx = self.tx.clone();
 
     #[cfg(not(target_arch = "wasm32"))]
@@ -116,9 +116,9 @@ impl AssetManager {
   }
 
   async fn load_texture_from_path_async(
-    tx: mpsc::Sender<(AssetHandle<Asset<Texture>>, Asset<Texture>)>,
+    tx: mpsc::Sender<(AssetHandle<Texture>, Asset<Texture>)>,
     path: &str,
-    handle: AssetHandle<Asset<Texture>>,
+    handle: AssetHandle<Texture>,
     device: Arc<wgpu::Device>,
   ) {
     #[cfg(not(target_arch = "wasm32"))]
@@ -146,22 +146,19 @@ impl AssetManager {
   }
 
   pub fn add_material<M: Material>(&mut self, material: M) -> AssetHandle<dyn Material> {
-    self.materials.add(Box::new(material))
+    self.materials.add_loaded(Box::new(material))
   }
 
   pub fn get_mesh(&self, handle: &AssetHandle<GpuMesh>) -> Option<&GpuMesh> {
-    self.meshes.get(handle)
+    self.meshes.try_get(handle)
   }
 
-  pub fn get_texture(&self, handle: &AssetHandle<Asset<Texture>>) -> Option<&Texture> {
-    self
-      .textures
-      .get(handle)
-      .and_then(|texture| texture.inner())
+  pub fn get_texture(&self, handle: &AssetHandle<Texture>) -> Option<&Texture> {
+    self.textures.try_get(handle)
   }
 
   pub fn get_material(&self, handle: &AssetHandle<dyn Material>) -> Option<&dyn Material> {
-    self.materials.get(handle).map(|material| &**material)
+    self.materials.try_get(handle).map(|material| &**material)
   }
 
   pub fn get_sampler_by_handle(
@@ -207,7 +204,7 @@ impl AssetManager {
     self.meshes.remove(handle);
   }
 
-  pub fn destroy_texture(&mut self, handle: &AssetHandle<Asset<Texture>>) {
+  pub fn destroy_texture(&mut self, handle: &AssetHandle<Texture>) {
     #[allow(unused_variables)]
     let texture = self.textures.remove(handle);
 
@@ -215,7 +212,7 @@ impl AssetManager {
     if texture.is_some() {
       self
         .materials
-        .iter()
+        .iter_loaded()
         .for_each(|(material_handle, material)| {
           material.textures_used().iter().for_each(|texture_handle| {
             if texture_handle == handle {
@@ -232,7 +229,7 @@ impl AssetManager {
 }
 
 pub struct AssetManagerSingle<V, K: ?Sized = V> {
-  items: naga::FastHashMap<AssetHandle<K>, V>,
+  items: naga::FastHashMap<AssetHandle<K>, Asset<V>>,
   next_id: usize,
 }
 
@@ -244,32 +241,55 @@ impl<V, K: ?Sized> AssetManagerSingle<V, K> {
     }
   }
 
-  pub fn add(&mut self, item: V) -> AssetHandle<K> {
-    let id = self.next_id;
-    self.next_id += 1;
+  pub fn new_unloaded(&mut self) -> AssetHandle<K> {
+    self.add(Asset::Loading)
+  }
 
-    let handle = AssetHandle::<K>::new(id);
+  pub fn add_loaded(&mut self, item: V) -> AssetHandle<K> {
+    self.add(Asset::Loaded(item))
+  }
+
+  pub fn add(&mut self, item: Asset<V>) -> AssetHandle<K> {
+    let handle = self.new_handle();
 
     self.items.insert(handle, item);
 
     handle
   }
 
-  pub fn set(&mut self, handle: AssetHandle<K>, item: V) -> Option<V> {
+  fn new_handle(&mut self) -> AssetHandle<K> {
+    let id = self.next_id;
+    self.next_id += 1;
+
+    AssetHandle::<K>::new(id)
+  }
+
+  pub fn set(&mut self, handle: AssetHandle<K>, item: Asset<V>) -> Option<Asset<V>> {
     self.items.insert(handle, item)
   }
 
-  pub fn get(&self, handle: &AssetHandle<K>) -> Option<&V> {
+  pub fn try_get(&self, handle: &AssetHandle<K>) -> Option<&V> {
+    self.get(handle).and_then(|asset| asset.inner())
+  }
+
+  pub fn get(&self, handle: &AssetHandle<K>) -> Option<&Asset<V>> {
     self.items.get(handle)
   }
 
-  pub fn remove(&mut self, handle: &AssetHandle<K>) -> Option<V> {
+  pub fn remove(&mut self, handle: &AssetHandle<K>) -> Option<Asset<V>> {
     self.items.remove(handle)
   }
 
   #[cfg_attr(not(debug_assertions), allow(unused))]
-  pub fn iter(&self) -> hashbrown::hash_map::Iter<'_, AssetHandle<K>, V> {
+  pub fn iter(&self) -> impl Iterator<Item = (&AssetHandle<K>, &Asset<V>)> {
     self.items.iter()
+  }
+
+  #[cfg_attr(not(debug_assertions), allow(unused))]
+  pub fn iter_loaded(&self) -> impl Iterator<Item = (&AssetHandle<K>, &V)> {
+    self
+      .iter()
+      .filter_map(|(handle, asset)| Some((handle, asset.inner()?)))
   }
 }
 

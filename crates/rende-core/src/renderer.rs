@@ -6,9 +6,7 @@ use rende_utils::KeyboardManager;
 use winit::{keyboard::KeyCode, window::Window};
 
 use crate::{
-  managers::{
-    Asset, AssetHandle, AssetManager, BufferAllocator, render_pipeline::RenderPipelineManager,
-  },
+  managers::{AssetHandle, AssetManager, BufferAllocator, render_pipeline::RenderPipelineManager},
   rendering::{
     Texture, TextureBuilder,
     buffer::GpuBuffer,
@@ -229,7 +227,7 @@ impl Renderer {
   pub fn add_unbuilt_texture(
     &mut self,
     builder: TextureBuilder,
-  ) -> anyhow::Result<AssetHandle<Asset<Texture>>> {
+  ) -> anyhow::Result<AssetHandle<Texture>> {
     Ok(
       self
         .asset_manager
@@ -237,11 +235,11 @@ impl Renderer {
     )
   }
 
-  pub fn add_texture(&mut self, texture: Texture) -> AssetHandle<Asset<Texture>> {
+  pub fn add_texture(&mut self, texture: Texture) -> AssetHandle<Texture> {
     self.asset_manager.add_texture(texture)
   }
 
-  pub fn add_texture_by_path(&mut self, path: &str) -> anyhow::Result<AssetHandle<Asset<Texture>>> {
+  pub fn add_texture_by_path(&mut self, path: &str) -> anyhow::Result<AssetHandle<Texture>> {
     self
       .asset_manager
       .load_texture_from_path(String::from(path), self.device.clone())

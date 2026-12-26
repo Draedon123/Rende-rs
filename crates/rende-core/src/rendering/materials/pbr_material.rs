@@ -2,7 +2,7 @@ use anyhow::anyhow;
 
 use crate::{
   managers::{
-    Asset, AssetHandle, AssetManager,
+    AssetHandle, AssetManager,
     render_pipeline::{BindGroupLayoutId, ShaderId},
   },
   rendering::{
@@ -13,7 +13,7 @@ use crate::{
 
 #[derive(Clone, Copy, Debug)]
 pub struct PbrMaterial {
-  pub diffuse_texture: AssetHandle<Asset<Texture>>,
+  pub diffuse_texture: AssetHandle<Texture>,
   pub diffuse_sampler: Option<AssetHandle<wgpu::Sampler>>,
 }
 
@@ -93,7 +93,7 @@ impl Material for PbrMaterial {
     BindGroupLayoutId("Rende_PBR_Material")
   }
 
-  fn textures_used(&self) -> Vec<AssetHandle<Asset<Texture>>> {
+  fn textures_used(&self) -> Vec<AssetHandle<Texture>> {
     vec![self.diffuse_texture]
   }
 
@@ -112,7 +112,7 @@ impl PbrMaterial {
 }
 
 pub struct PbrMaterialBuilder {
-  diffuse_texture: Option<AssetHandle<Asset<Texture>>>,
+  diffuse_texture: Option<AssetHandle<Texture>>,
   diffuse_sampler: Option<AssetHandle<wgpu::Sampler>>,
 }
 
@@ -124,7 +124,7 @@ impl PbrMaterialBuilder {
     }
   }
 
-  pub fn diffuse_texture(mut self, texture: AssetHandle<Asset<Texture>>) -> Self {
+  pub fn diffuse_texture(mut self, texture: AssetHandle<Texture>) -> Self {
     self.diffuse_texture = Some(texture);
 
     self
