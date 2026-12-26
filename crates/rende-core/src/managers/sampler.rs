@@ -1,13 +1,12 @@
 use crate::{
-  managers::{AssetHandle, AssetManagerSingle, SamplerHandle},
+  managers::{AssetHandle, AssetManagerSingle},
   rendering::sampler::TextureSamplerBuilder,
 };
 
-#[derive(Default)]
 pub struct SamplerManager {
   samplers: naga::FastHashMap<SamplerDescriptorNoLabel, wgpu::Sampler>,
-  descriptors: AssetManagerSingle<SamplerHandle, SamplerDescriptorNoLabel>,
-  sampler_handles: naga::FastHashMap<SamplerDescriptorNoLabel, AssetHandle<SamplerHandle>>,
+  descriptors: AssetManagerSingle<SamplerDescriptorNoLabel, wgpu::Sampler>,
+  sampler_handles: naga::FastHashMap<SamplerDescriptorNoLabel, AssetHandle<wgpu::Sampler>>,
 }
 
 impl SamplerManager {
@@ -21,7 +20,7 @@ impl SamplerManager {
 
   pub fn get_sampler_with_handle(
     &self,
-    handle: &AssetHandle<SamplerHandle>,
+    handle: &AssetHandle<wgpu::Sampler>,
   ) -> Option<&wgpu::Sampler> {
     let descriptor = self.get_descriptor_with_handle(handle)?;
 
@@ -38,13 +37,13 @@ impl SamplerManager {
   pub fn get_handle_with_descriptor(
     &self,
     descriptor: &SamplerDescriptorNoLabel,
-  ) -> Option<&AssetHandle<SamplerHandle>> {
+  ) -> Option<&AssetHandle<wgpu::Sampler>> {
     self.sampler_handles.get(descriptor)
   }
 
   pub fn get_descriptor_with_handle(
     &self,
-    handle: &AssetHandle<SamplerHandle>,
+    handle: &AssetHandle<wgpu::Sampler>,
   ) -> Option<&SamplerDescriptorNoLabel> {
     self.descriptors.get(handle)
   }
@@ -54,7 +53,7 @@ impl SamplerManager {
     label: Option<&str>,
     device: &wgpu::Device,
     descriptor: SamplerDescriptorNoLabel,
-  ) -> anyhow::Result<(&wgpu::Sampler, AssetHandle<SamplerHandle>)> {
+  ) -> anyhow::Result<(&wgpu::Sampler, AssetHandle<wgpu::Sampler>)> {
     if self.samplers.contains_key(&descriptor) {
       let sampler = self.samplers.get(&descriptor).unwrap();
       let handle = self.sampler_handles.get(&descriptor).cloned().unwrap();

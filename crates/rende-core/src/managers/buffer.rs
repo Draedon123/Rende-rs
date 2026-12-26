@@ -1,18 +1,19 @@
 use wgpu::BufferUsages;
 
-use crate::rendering::buffer::GpuBuffer;
+use crate::{
+  managers::{AssetHandle, AssetManagerSingle},
+  rendering::buffer::GpuBuffer,
+};
 
 #[derive(Default)]
 pub struct BufferAllocator {
-  buffers: naga::FastHashMap<BufferHandle, GpuBuffer>,
-  next_buffer_id: usize,
+  buffers: AssetManagerSingle<GpuBuffer>,
 }
 
 impl BufferAllocator {
   pub fn new() -> Self {
     BufferAllocator {
-      buffers: naga::FastHashMap::default(),
-      next_buffer_id: 0,
+      buffers: AssetManagerSingle::new(),
     }
   }
 
@@ -22,10 +23,10 @@ impl BufferAllocator {
     device: &wgpu::Device,
     size: u64,
     usage: BufferUsages,
-  ) -> BufferHandle {
+  ) -> AssetHandle<GpuBuffer> {
     let buffer = GpuBuffer::new(label, device, size, usage);
 
-    self.register_buffer(buffer)
+    self.buffers.add(buffer)
   }
 
   pub fn create_with_data(
@@ -34,29 +35,18 @@ impl BufferAllocator {
     device: &wgpu::Device,
     data: &[u8],
     usage: BufferUsages,
-  ) -> BufferHandle {
+  ) -> AssetHandle<GpuBuffer> {
     let buffer = GpuBuffer::with_data(label, device, data, usage);
 
-    self.register_buffer(buffer)
+    self.buffers.add(buffer)
   }
 
-  fn register_buffer(&mut self, buffer: GpuBuffer) -> BufferHandle {
-    let handle = BufferHandle {
-      id: BufferId(self.next_buffer_id),
-    };
-
-    self.next_buffer_id += 1;
-    self.buffers.insert(handle, buffer);
-
-    handle
-  }
-
-  pub fn get(&self, handle: &BufferHandle) -> Option<&GpuBuffer> {
+  pub fn get(&self, handle: &AssetHandle<GpuBuffer>) -> Option<&GpuBuffer> {
     self.buffers.get(handle)
   }
 
   /// Does not submit queue
-  pub fn update(&self, queue: &wgpu::Queue, handle: &BufferHandle, data: &[u8]) {
+  pub fn update(&self, queue: &wgpu::Queue, handle: &AssetHandle<GpuBuffer>, data: &[u8]) {
     let buffer = self.get(handle);
 
     if let Some(buffer) = buffer {
@@ -64,15 +54,7 @@ impl BufferAllocator {
     }
   }
 
-  pub fn destroy(&mut self, handle: &BufferHandle) {
+  pub fn destroy(&mut self, handle: &AssetHandle<GpuBuffer>) {
     self.buffers.remove(handle);
   }
 }
-
-#[derive(Clone, Copy, Hash, PartialEq, Eq, Debug)]
-pub struct BufferHandle {
-  pub id: BufferId,
-}
-
-#[derive(Clone, Copy, Hash, PartialEq, Eq, Debug)]
-pub struct BufferId(usize);

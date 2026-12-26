@@ -2,8 +2,8 @@ use hashbrown::hash_map::Entry;
 use naga::FastHashMap;
 
 use crate::{
-  managers::{AssetHandle, AssetManager, SamplerHandle, TextureHandle},
-  rendering::{materials::Material, meshes::vertex::VertexLayout},
+  managers::{Asset, AssetHandle, AssetManager},
+  rendering::{Texture, materials::Material, meshes::vertex::VertexLayout},
 };
 
 pub struct RenderPipelineManager {
@@ -186,8 +186,8 @@ pub struct RenderPipelineConfig {
   shader: ShaderId,
   bind_group_layout: BindGroupLayoutId,
   vertex_layout: VertexLayout,
-  textures: Vec<AssetHandle<TextureHandle>>,
-  samplers: Vec<AssetHandle<SamplerHandle>>,
+  textures: Vec<AssetHandle<Asset<Texture>>>,
+  samplers: Vec<AssetHandle<wgpu::Sampler>>,
 }
 
 #[derive(Clone, Copy, Debug, Hash, PartialEq, Eq)]

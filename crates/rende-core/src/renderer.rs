@@ -7,13 +7,13 @@ use winit::{keyboard::KeyCode, window::Window};
 
 use crate::{
   managers::{
-    AssetHandle, AssetManager, BufferAllocator, BufferHandle, MaterialHandle, MeshHandle,
-    TextureHandle, render_pipeline::RenderPipelineManager,
+    Asset, AssetHandle, AssetManager, BufferAllocator, render_pipeline::RenderPipelineManager,
   },
   rendering::{
     Texture, TextureBuilder,
+    buffer::GpuBuffer,
     materials::Material,
-    meshes::{MeshData, MeshRenderer},
+    meshes::{GpuMesh, MeshData, MeshRenderer},
   },
 };
 
@@ -25,8 +25,8 @@ pub struct Renderer {
   is_surface_configured: bool,
   render_pipeline_manager: RenderPipelineManager,
   bind_group: wgpu::BindGroup,
-  camera_buffer: BufferHandle,
-  matrices_buffer: BufferHandle,
+  camera_buffer: AssetHandle<GpuBuffer>,
+  matrices_buffer: AssetHandle<GpuBuffer>,
   matrices_buffer_stride: u32,
   depth_buffer: wgpu::Texture,
 
@@ -220,7 +220,7 @@ impl Renderer {
     })
   }
 
-  pub fn add_mesh(&mut self, label: Option<&str>, mesh: MeshData) -> AssetHandle<MeshHandle> {
+  pub fn add_mesh(&mut self, label: Option<&str>, mesh: MeshData) -> AssetHandle<GpuMesh> {
     self
       .asset_manager
       .add_mesh(label, mesh, &self.device, &mut self.buffer_allocator)
@@ -229,7 +229,7 @@ impl Renderer {
   pub fn add_unbuilt_texture(
     &mut self,
     builder: TextureBuilder,
-  ) -> anyhow::Result<AssetHandle<TextureHandle>> {
+  ) -> anyhow::Result<AssetHandle<Asset<Texture>>> {
     Ok(
       self
         .asset_manager
@@ -237,17 +237,17 @@ impl Renderer {
     )
   }
 
-  pub fn add_texture(&mut self, texture: Texture) -> AssetHandle<TextureHandle> {
+  pub fn add_texture(&mut self, texture: Texture) -> AssetHandle<Asset<Texture>> {
     self.asset_manager.add_texture(texture)
   }
 
-  pub fn add_texture_by_path(&mut self, path: &str) -> anyhow::Result<AssetHandle<TextureHandle>> {
+  pub fn add_texture_by_path(&mut self, path: &str) -> anyhow::Result<AssetHandle<Asset<Texture>>> {
     self
       .asset_manager
       .load_texture_from_path(String::from(path), self.device.clone())
   }
 
-  pub fn add_material<M: Material>(&mut self, material: M) -> AssetHandle<MaterialHandle> {
+  pub fn add_material<M: Material>(&mut self, material: M) -> AssetHandle<dyn Material> {
     self.asset_manager.add_material(material)
   }
 

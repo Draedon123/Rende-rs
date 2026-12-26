@@ -1,6 +1,6 @@
 use crate::{
-  managers::{BufferAllocator, BufferHandle},
-  rendering::meshes::vertex::VertexLayout,
+  managers::{AssetHandle, BufferAllocator},
+  rendering::{buffer::GpuBuffer, meshes::vertex::VertexLayout},
 };
 
 #[derive(Debug, PartialEq, Eq)]
@@ -13,8 +13,8 @@ pub struct MeshData {
 
 pub struct GpuMesh {
   pub data: MeshData,
-  pub vertex_buffer_handle: BufferHandle,
-  pub index_buffer_handle: Option<(BufferHandle, wgpu::IndexFormat)>,
+  pub vertex_buffer_handle: AssetHandle<GpuBuffer>,
+  pub index_buffer_handle: Option<(AssetHandle<GpuBuffer>, wgpu::IndexFormat)>,
 }
 
 impl GpuMesh {

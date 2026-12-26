@@ -3,21 +3,24 @@ use rende_ecs::Component;
 use rende_macros::Component;
 use rende_maths::Transform;
 
-use crate::managers::{AssetHandle, MaterialHandle, MeshHandle};
+use crate::{
+  managers::AssetHandle,
+  rendering::{materials::Material, meshes::GpuMesh},
+};
 
 #[derive(Component)]
 pub struct MeshRenderer {
   pub label: Option<String>,
-  pub mesh_handle: AssetHandle<MeshHandle>,
-  pub material: AssetHandle<MaterialHandle>,
+  pub mesh_handle: AssetHandle<GpuMesh>,
+  pub material: AssetHandle<dyn Material>,
   pub transform: Transform,
 }
 
 impl MeshRenderer {
   pub fn new(
     label: Option<String>,
-    mesh_handle: AssetHandle<MeshHandle>,
-    material: AssetHandle<MaterialHandle>,
+    mesh_handle: AssetHandle<GpuMesh>,
+    material: AssetHandle<dyn Material>,
     transform: Transform,
   ) -> Self {
     Self {

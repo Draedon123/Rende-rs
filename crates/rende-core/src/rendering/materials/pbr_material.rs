@@ -1,15 +1,20 @@
 use anyhow::anyhow;
 
 use crate::{
-  managers::render_pipeline::{BindGroupLayoutId, ShaderId},
-  managers::{AssetHandle, AssetManager, SamplerHandle, TextureHandle},
-  rendering::materials::{Material, shaders::Shader},
+  managers::{
+    Asset, AssetHandle, AssetManager,
+    render_pipeline::{BindGroupLayoutId, ShaderId},
+  },
+  rendering::{
+    Texture,
+    materials::{Material, shaders::Shader},
+  },
 };
 
 #[derive(Clone, Copy, Debug)]
 pub struct PbrMaterial {
-  pub diffuse_texture: AssetHandle<TextureHandle>,
-  pub diffuse_sampler: Option<AssetHandle<SamplerHandle>>,
+  pub diffuse_texture: AssetHandle<Asset<Texture>>,
+  pub diffuse_sampler: Option<AssetHandle<wgpu::Sampler>>,
 }
 
 impl Material for PbrMaterial {
@@ -88,11 +93,11 @@ impl Material for PbrMaterial {
     BindGroupLayoutId("Rende_PBR_Material")
   }
 
-  fn textures_used(&self) -> Vec<AssetHandle<TextureHandle>> {
+  fn textures_used(&self) -> Vec<AssetHandle<Asset<Texture>>> {
     vec![self.diffuse_texture]
   }
 
-  fn samplers_used(&self) -> Vec<AssetHandle<SamplerHandle>> {
+  fn samplers_used(&self) -> Vec<AssetHandle<wgpu::Sampler>> {
     match self.diffuse_sampler {
       Some(sampler) => vec![sampler],
       None => Vec::new(),
@@ -107,8 +112,8 @@ impl PbrMaterial {
 }
 
 pub struct PbrMaterialBuilder {
-  diffuse_texture: Option<AssetHandle<TextureHandle>>,
-  diffuse_sampler: Option<AssetHandle<SamplerHandle>>,
+  diffuse_texture: Option<AssetHandle<Asset<Texture>>>,
+  diffuse_sampler: Option<AssetHandle<wgpu::Sampler>>,
 }
 
 impl PbrMaterialBuilder {
@@ -119,13 +124,13 @@ impl PbrMaterialBuilder {
     }
   }
 
-  pub fn diffuse_texture(mut self, texture: AssetHandle<TextureHandle>) -> Self {
+  pub fn diffuse_texture(mut self, texture: AssetHandle<Asset<Texture>>) -> Self {
     self.diffuse_texture = Some(texture);
 
     self
   }
 
-  pub fn diffuse_sampler(mut self, sampler: AssetHandle<SamplerHandle>) -> Self {
+  pub fn diffuse_sampler(mut self, sampler: AssetHandle<wgpu::Sampler>) -> Self {
     self.diffuse_sampler = Some(sampler);
 
     self

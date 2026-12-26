@@ -1,5 +1,5 @@
 pub use assets::*;
-pub use buffer::{BufferAllocator, BufferHandle};
+pub use buffer::BufferAllocator;
 
 pub mod render_pipeline;
 

@@ -1,4 +1,5 @@
 use std::{
+  fmt::Debug,
   hash::Hash,
   marker::PhantomData,
   sync::{Arc, mpsc},
@@ -20,14 +21,14 @@ use crate::{
 use anyhow::anyhow;
 
 pub struct AssetManager {
-  meshes: AssetManagerSingle<MeshHandle, GpuMesh>,
-  textures: AssetManagerSingle<TextureHandle, TextureStatus>,
-  materials: AssetManagerSingle<MaterialHandle, Box<dyn Material>>,
+  meshes: AssetManagerSingle<GpuMesh>,
+  textures: AssetManagerSingle<Asset<Texture>>,
+  materials: AssetManagerSingle<Box<dyn Material>, dyn Material>,
   samplers: SamplerManager,
   default_sampler_descriptor: SamplerDescriptorNoLabel,
 
-  tx: mpsc::Sender<(AssetHandle<TextureHandle>, TextureStatus)>,
-  rx: mpsc::Receiver<(AssetHandle<TextureHandle>, TextureStatus)>,
+  tx: mpsc::Sender<(AssetHandle<Asset<Texture>>, Asset<Texture>)>,
+  rx: mpsc::Receiver<(AssetHandle<Asset<Texture>>, Asset<Texture>)>,
 }
 
 impl AssetManager {
@@ -39,7 +40,7 @@ impl AssetManager {
       .get_or_create_sampler_with_descriptor(Some("Default"), device, default_sampler_descriptor)
       .expect("Default sampler should be valid");
 
-    let (tx, rx) = mpsc::channel::<(AssetHandle<TextureHandle>, TextureStatus)>();
+    let (tx, rx) = mpsc::channel::<(AssetHandle<Asset<Texture>>, Asset<Texture>)>();
 
     Self {
       meshes: AssetManagerSingle::new(),
@@ -58,18 +59,18 @@ impl AssetManager {
     mesh: MeshData,
     device: &wgpu::Device,
     buffer_allocator: &mut BufferAllocator,
-  ) -> AssetHandle<MeshHandle> {
+  ) -> AssetHandle<GpuMesh> {
     let gpu_mesh = GpuMesh::new(label, mesh, device, buffer_allocator);
     self.meshes.add(gpu_mesh)
   }
 
-  pub fn add_texture(&mut self, texture: Texture) -> AssetHandle<TextureHandle> {
-    self.textures.add(TextureStatus::Loaded(texture))
+  pub fn add_texture(&mut self, texture: Texture) -> AssetHandle<Asset<Texture>> {
+    self.textures.add(Asset::Loaded(texture))
   }
 
   pub(crate) fn check_loaded_textures(&mut self) {
     while let Ok((handle, result)) = self.rx.try_recv() {
-      if let TextureStatus::Failed(error) = &result {
+      if let Asset::Failed(error) = &result {
         log::error!("Failed to load texture: {error}");
         self.textures.remove(&handle);
       }
@@ -88,8 +89,8 @@ impl AssetManager {
     &mut self,
     path: String,
     device: Arc<wgpu::Device>,
-  ) -> anyhow::Result<AssetHandle<TextureHandle>> {
-    let handle = self.textures.add(TextureStatus::Loading);
+  ) -> anyhow::Result<AssetHandle<Asset<Texture>>> {
+    let handle = self.textures.add(Asset::Loading);
     let tx = self.tx.clone();
 
     #[cfg(not(target_arch = "wasm32"))]
@@ -115,9 +116,9 @@ impl AssetManager {
   }
 
   async fn load_texture_from_path_async(
-    tx: mpsc::Sender<(AssetHandle<TextureHandle>, TextureStatus)>,
+    tx: mpsc::Sender<(AssetHandle<Asset<Texture>>, Asset<Texture>)>,
     path: &str,
-    handle: AssetHandle<TextureHandle>,
+    handle: AssetHandle<Asset<Texture>>,
     device: Arc<wgpu::Device>,
   ) {
     #[cfg(not(target_arch = "wasm32"))]
@@ -131,43 +132,41 @@ impl AssetManager {
 
         match texture {
           Ok(texture) => {
-            tx.send((handle, TextureStatus::Loaded(texture))).unwrap();
+            tx.send((handle, Asset::Loaded(texture))).unwrap();
           }
           Err(error) => {
-            tx.send((handle, TextureStatus::Failed(anyhow!(error))))
-              .unwrap();
+            tx.send((handle, Asset::Failed(anyhow!(error)))).unwrap();
           }
         };
       }
       Err(error) => {
-        tx.send((handle, TextureStatus::Failed(anyhow!(error))))
-          .unwrap();
+        tx.send((handle, Asset::Failed(anyhow!(error)))).unwrap();
       }
     };
   }
 
-  pub fn add_material<M: Material>(&mut self, material: M) -> AssetHandle<MaterialHandle> {
+  pub fn add_material<M: Material>(&mut self, material: M) -> AssetHandle<dyn Material> {
     self.materials.add(Box::new(material))
   }
 
-  pub fn get_mesh(&self, handle: &AssetHandle<MeshHandle>) -> Option<&GpuMesh> {
+  pub fn get_mesh(&self, handle: &AssetHandle<GpuMesh>) -> Option<&GpuMesh> {
     self.meshes.get(handle)
   }
 
-  pub fn get_texture(&self, handle: &AssetHandle<TextureHandle>) -> Option<&Texture> {
+  pub fn get_texture(&self, handle: &AssetHandle<Asset<Texture>>) -> Option<&Texture> {
     self
       .textures
       .get(handle)
-      .and_then(|texture| texture.inner_texture())
+      .and_then(|texture| texture.inner())
   }
 
-  pub fn get_material(&self, handle: &AssetHandle<MaterialHandle>) -> Option<&dyn Material> {
+  pub fn get_material(&self, handle: &AssetHandle<dyn Material>) -> Option<&dyn Material> {
     self.materials.get(handle).map(|material| &**material)
   }
 
   pub fn get_sampler_by_handle(
     &self,
-    handle: &AssetHandle<SamplerHandle>,
+    handle: &AssetHandle<wgpu::Sampler>,
   ) -> Option<&wgpu::Sampler> {
     self.samplers.get_sampler_with_handle(handle)
   }
@@ -178,7 +177,7 @@ impl AssetManager {
       .unwrap()
   }
 
-  pub fn default_sampler_handle(&self) -> &AssetHandle<SamplerHandle> {
+  pub fn default_sampler_handle(&self) -> &AssetHandle<wgpu::Sampler> {
     self
       .samplers
       .get_handle_with_descriptor(&self.default_sampler_descriptor)
@@ -197,18 +196,18 @@ impl AssetManager {
     label: Option<&str>,
     device: &wgpu::Device,
     descriptor: SamplerDescriptorNoLabel,
-  ) -> anyhow::Result<AssetHandle<SamplerHandle>> {
+  ) -> anyhow::Result<AssetHandle<wgpu::Sampler>> {
     self
       .samplers
       .get_or_create_sampler_with_descriptor(label, device, descriptor)
       .map(|(_, handle)| handle)
   }
 
-  pub fn destroy_mesh(&mut self, handle: &AssetHandle<MeshHandle>) {
+  pub fn destroy_mesh(&mut self, handle: &AssetHandle<GpuMesh>) {
     self.meshes.remove(handle);
   }
 
-  pub fn destroy_texture(&mut self, handle: &AssetHandle<TextureHandle>) {
+  pub fn destroy_texture(&mut self, handle: &AssetHandle<Asset<Texture>>) {
     #[allow(unused_variables)]
     let texture = self.textures.remove(handle);
 
@@ -232,12 +231,12 @@ impl AssetManager {
   }
 }
 
-pub struct AssetManagerSingle<K, V> {
+pub struct AssetManagerSingle<V, K: ?Sized = V> {
   items: naga::FastHashMap<AssetHandle<K>, V>,
   next_id: usize,
 }
 
-impl<K: Hash + Eq + Copy, V> AssetManagerSingle<K, V> {
+impl<V, K: ?Sized> AssetManagerSingle<V, K> {
   pub fn new() -> Self {
     Self {
       items: naga::FastHashMap::default(),
@@ -274,22 +273,23 @@ impl<K: Hash + Eq + Copy, V> AssetManagerSingle<K, V> {
   }
 }
 
-impl<K: Hash + Eq + Copy, V> Default for AssetManagerSingle<K, V> {
+impl<T> Default for AssetManagerSingle<T> {
   fn default() -> Self {
     Self::new()
   }
 }
 
-pub enum TextureStatus {
-  Loaded(Texture),
+#[derive(Debug)]
+pub enum Asset<T> {
+  Loaded(T),
   Loading,
   Failed(anyhow::Error),
 }
 
-impl TextureStatus {
-  pub fn inner_texture(&self) -> Option<&Texture> {
+impl<T> Asset<T> {
+  pub fn inner(&self) -> Option<&T> {
     match self {
-      Self::Loaded(texture) => Some(texture),
+      Self::Loaded(asset) => Some(asset),
       Self::Failed(_) | Self::Loading => None,
     }
   }
@@ -300,13 +300,43 @@ impl TextureStatus {
   }
 }
 
-#[derive(Clone, Copy, Hash, PartialEq, Eq, Debug)]
-pub struct AssetHandle<T> {
+pub struct AssetHandle<T: ?Sized> {
   id: usize,
   _marker: PhantomData<T>,
 }
 
-impl<T> AssetHandle<T> {
+impl<T: ?Sized> Debug for AssetHandle<T> {
+  fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+    f.debug_struct("AssetHandle")
+      .field("id", &self.id)
+      .field("_marker", &self._marker)
+      .finish()
+  }
+}
+
+impl<T: ?Sized> Hash for AssetHandle<T> {
+  fn hash<H: std::hash::Hasher>(&self, state: &mut H) {
+    self.id.hash(state)
+  }
+}
+
+impl<T: ?Sized> PartialEq for AssetHandle<T> {
+  fn eq(&self, other: &Self) -> bool {
+    self.id == other.id
+  }
+}
+
+impl<T: ?Sized> Eq for AssetHandle<T> {}
+
+impl<T: ?Sized> Clone for AssetHandle<T> {
+  fn clone(&self) -> Self {
+    *self
+  }
+}
+
+impl<T: ?Sized> Copy for AssetHandle<T> {}
+
+impl<T: ?Sized> AssetHandle<T> {
   fn new(id: usize) -> Self {
     Self {
       id,
@@ -314,15 +344,3 @@ impl<T> AssetHandle<T> {
     }
   }
 }
-
-#[derive(Clone, Copy, Hash, PartialEq, Eq, Debug)]
-pub struct MeshHandle;
-
-#[derive(Clone, Copy, Hash, PartialEq, Eq, Debug)]
-pub struct TextureHandle;
-
-#[derive(Clone, Copy, Hash, PartialEq, Eq, Debug)]
-pub struct SamplerHandle;
-
-#[derive(Clone, Copy, Hash, PartialEq, Eq, Debug)]
-pub struct MaterialHandle;

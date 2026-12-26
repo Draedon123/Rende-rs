@@ -2,6 +2,7 @@ use std::ops::Deref;
 
 use anyhow::{Context, anyhow};
 
+#[derive(Debug)]
 pub struct Texture {
   pub raw: wgpu::Texture,
 }

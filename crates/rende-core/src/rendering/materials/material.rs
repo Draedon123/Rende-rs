@@ -1,14 +1,16 @@
+use std::fmt::Debug;
+
 use crate::{
   managers::{
-    AssetManager, SamplerHandle,
+    Asset, AssetManager,
     render_pipeline::{BindGroupLayoutId, ShaderId},
   },
-  rendering::materials::shaders::Shader,
+  rendering::{Texture, materials::shaders::Shader},
 };
 
-use crate::managers::{AssetHandle, TextureHandle};
+use crate::managers::AssetHandle;
 
-pub trait Material: 'static {
+pub trait Material: 'static + Debug {
   fn shader(&self) -> Shader<'_>;
   fn shader_id(&self) -> ShaderId;
   fn bind_group(
@@ -19,6 +21,6 @@ pub trait Material: 'static {
   ) -> Option<wgpu::BindGroup>;
   fn bind_group_layout_descriptor(&self) -> wgpu::BindGroupLayoutDescriptor<'_>;
   fn bind_group_id(&self) -> BindGroupLayoutId;
-  fn textures_used(&self) -> Vec<AssetHandle<TextureHandle>>;
-  fn samplers_used(&self) -> Vec<AssetHandle<SamplerHandle>>;
+  fn textures_used(&self) -> Vec<AssetHandle<Asset<Texture>>>;
+  fn samplers_used(&self) -> Vec<AssetHandle<wgpu::Sampler>>;
 }
