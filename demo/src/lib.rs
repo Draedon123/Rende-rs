@@ -181,6 +181,30 @@ fn initialise_scene(renderer: &mut Renderer) {
     floor_material,
     floor_transform,
   ));
+
+  let dragon_mesh = renderer.add_mesh(
+    Some("Stanford Dragon Mesh"),
+    rende_loaders::ObjLoader::new(include_str!("../assets/stanford_dragon.obj"))
+      .parse()
+      .unwrap(),
+  );
+
+  let dragon_texture = renderer
+    .add_unbuilt_texture(TextureBuilder::from_rgb(255, 255, 255))
+    .unwrap();
+  let dragon_material = renderer.add_material(
+    PbrMaterial::builder()
+      .diffuse_texture(dragon_texture)
+      .build()
+      .unwrap(),
+  );
+
+  renderer.world.spawn_with(MeshRenderer::new(
+    Some(String::from("Stanford Dragon")),
+    dragon_mesh,
+    dragon_material,
+    Transform::from_xyz(0.0, 0.0, 0.0).with_scale(Vec3::splat(5.0)),
+  ));
 }
 
 fn initialise_camera(world: &mut World) {

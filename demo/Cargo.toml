@@ -8,6 +8,7 @@ crate-type = ["cdylib", "rlib"]
 
 [dependencies]
 rende-rs = { path = "../crates/rende-core" }
+rende-loaders = { path = "../crates/rende-loaders" }
 anyhow = "1.0.105"
 log = "0.4.35"
 glam = { version = "0.34.3", features = ["debug-glam-assert"] }
