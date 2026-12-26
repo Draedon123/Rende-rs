@@ -3,20 +3,38 @@ use rende_rs::rendering::meshes::{MeshBuilder, MeshData};
 
 pub struct ObjLoader<'a> {
   source: &'a str,
+  compute_normals: bool,
 }
 
 impl<'a> ObjLoader<'a> {
   pub fn new(source: &'a str) -> Self {
-    Self { source }
+    Self {
+      source,
+      compute_normals: false,
+    }
   }
 
-  pub fn parse(&self) -> anyhow::Result<MeshData> {
+  pub fn use_computed_normals(mut self) -> Self {
+    self.compute_normals = true;
+
+    self
+  }
+
+  fn compute_normal(triangle: &[Vec3; 3]) -> Vec3 {
+    let v1 = &triangle[0];
+    let v2 = &triangle[1];
+    let v3 = &triangle[2];
+
+    (v2 - v1).cross(v3 - v1).normalize()
+  }
+
+  pub fn parse(self) -> anyhow::Result<MeshData> {
     let mut raw_vertex_positions = Vec::<Vec3>::new();
     let mut vertex_positions = Vec::<Vec3>::new();
-    let mut raw_vertex_normals = Vec::<Vec3>::new();
-    let mut vertex_normals = Vec::<Vec3>::new();
     let mut raw_vertex_uvs = Vec::<Vec2>::new();
     let mut vertex_uvs = Vec::<Vec2>::new();
+    let mut raw_vertex_normals = Vec::<Vec3>::new();
+    let mut vertex_normals = Vec::<Vec3>::new();
 
     // TEMP
     // TODO
@@ -57,6 +75,10 @@ impl<'a> ObjLoader<'a> {
           raw_vertex_positions.push(Vec3::new(x, y, z));
         }
         "vn" => {
+          if self.compute_normals {
+            continue;
+          };
+
           let unwrap_or_else = || {
             log::warn!("Vertex normal on line {} malformed", i + 1);
             0f32
@@ -117,13 +139,17 @@ impl<'a> ObjLoader<'a> {
                 }
               });
 
-              let normal_index = split.next().map(|normal| {
-                if normal.is_empty() {
-                  0
-                } else {
-                  normal.parse::<isize>().unwrap_or_else(|_| unwrap_or_else())
-                }
-              });
+              let normal_index = if self.compute_normals {
+                None
+              } else {
+                split.next().map(|normal| {
+                  if normal.is_empty() {
+                    0
+                  } else {
+                    normal.parse::<isize>().unwrap_or_else(|_| unwrap_or_else())
+                  }
+                })
+              };
 
               (position_index, uv_index, normal_index)
             })
@@ -147,7 +173,9 @@ impl<'a> ObjLoader<'a> {
                 vertex_uvs.push(raw_vertex_uvs[0]);
               }
 
-              if let Some(normal) = normal {
+              if !self.compute_normals
+                && let Some(normal) = normal
+              {
                 let normal = if normal > 0 {
                   // indices start at 1
                   normal as usize - 1
@@ -158,6 +186,14 @@ impl<'a> ObjLoader<'a> {
                 vertex_normals.push(raw_vertex_normals[normal]);
               }
             });
+
+          if self.compute_normals {
+            let normal = Self::compute_normal(vertex_positions.last_chunk().unwrap());
+
+            vertex_normals.push(normal);
+            vertex_normals.push(normal);
+            vertex_normals.push(normal);
+          }
         }
         _ => {
           log::warn!("ObjLoader::parse: unknown data type \"{data_type}\"")

@@ -185,6 +185,7 @@ fn initialise_scene(renderer: &mut Renderer) {
   let dragon_mesh = renderer.add_mesh(
     Some("Stanford Dragon Mesh"),
     rende_loaders::ObjLoader::new(include_str!("../assets/stanford_dragon.obj"))
+      .use_computed_normals()
       .parse()
       .unwrap(),
   );
@@ -203,7 +204,7 @@ fn initialise_scene(renderer: &mut Renderer) {
     Some(String::from("Stanford Dragon")),
     dragon_mesh,
     dragon_material,
-    Transform::from_xyz(0.0, 0.0, 0.0).with_scale(Vec3::splat(5.0)),
+    Transform::from_xyz(0.0, 0.0, 0.0).with_scale(Vec3::splat(0.01)),
   ));
 }
 
