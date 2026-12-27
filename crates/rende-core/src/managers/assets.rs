@@ -70,20 +70,15 @@ impl AssetManager {
     path: String,
     device: Arc<wgpu::Device>,
   ) -> AssetHandle<Texture> {
-    self.textures.load_async(|tx, handle| async move {
-      Self::load_texture_from_path_async(tx, &path, handle, device).await
-    })
+    self
+      .textures
+      .load_async(|| async move { Self::load_texture_from_path_async(&path, device).await })
   }
 
   async fn load_texture_from_path_async(
-    tx: mpsc::Sender<(AssetHandle<Texture>, Asset<Texture>)>,
     path: &str,
-    handle: AssetHandle<Texture>,
     device: Arc<wgpu::Device>,
-  ) {
-    #[cfg(not(target_arch = "wasm32"))]
-    let file_contents = pollster::block_on(rende_fs::read_async(path));
-    #[cfg(target_arch = "wasm32")]
+  ) -> anyhow::Result<Texture> {
     let file_contents = rende_fs::read_async(path).await;
 
     match file_contents {
@@ -91,18 +86,12 @@ impl AssetManager {
         let texture = TextureBuilder::from_image(&data).and_then(|builder| builder.build(device));
 
         match texture {
-          Ok(texture) => {
-            tx.send((handle, Asset::Loaded(texture))).unwrap();
-          }
-          Err(error) => {
-            tx.send((handle, Asset::Failed(anyhow!(error)))).unwrap();
-          }
-        };
+          Ok(texture) => Ok(texture),
+          Err(error) => Err(anyhow!(error)),
+        }
       }
-      Err(error) => {
-        tx.send((handle, Asset::Failed(anyhow!(error)))).unwrap();
-      }
-    };
+      Err(error) => Err(anyhow!(error)),
+    }
   }
 
   pub fn add_material<M: Material>(&mut self, material: M) -> AssetHandle<dyn Material> {
@@ -281,14 +270,19 @@ impl<V, K: ?Sized> AssetManagerSingle<V, K> {
 impl<V: Send + 'static, K: ?Sized + Send + 'static> AssetManagerSingle<V, K> {
   pub fn load_async<F, Fut>(&mut self, load: F) -> AssetHandle<K>
   where
-    F: FnOnce(mpsc::Sender<(AssetHandle<K>, Asset<V>)>, AssetHandle<K>) -> Fut + Send + 'static,
-    Fut: Future<Output = ()> + Send + 'static,
+    F: FnOnce() -> Fut + Send + 'static,
+    Fut: Future<Output = anyhow::Result<V>> + Send + 'static,
   {
     let tx = self.tx.clone();
     let handle = self.new_unloaded();
 
     std::thread::Builder::new()
-      .spawn(move || pollster::block_on(load(tx, handle)))
+      .spawn(move || {
+        pollster::block_on(async move {
+          let result = load().await;
+          tx.send((handle, Asset::from_result(result))).unwrap();
+        })
+      })
       .unwrap();
 
     handle
@@ -296,16 +290,19 @@ impl<V: Send + 'static, K: ?Sized + Send + 'static> AssetManagerSingle<V, K> {
 }
 
 #[cfg(target_arch = "wasm32")]
-impl<V, K: ?Sized> AssetManagerSingle<V, K> {
+impl<V: 'static, K: ?Sized + 'static> AssetManagerSingle<V, K> {
   pub fn load_async<F, Fut>(&mut self, load: F) -> AssetHandle<K>
   where
-    F: FnOnce(mpsc::Sender<(AssetHandle<K>, Asset<V>)>, AssetHandle<K>) -> Fut,
-    Fut: Future<Output = ()> + 'static,
+    F: FnOnce() -> Fut + 'static,
+    Fut: Future<Output = anyhow::Result<V>> + 'static,
   {
     let tx = self.tx.clone();
     let handle = self.new_unloaded();
 
-    wasm_bindgen_futures::spawn_local(load(tx, handle));
+    wasm_bindgen_futures::spawn_local(async move {
+      let result = load().await;
+      tx.send((handle, Asset::from_result(result))).unwrap();
+    });
 
     handle
   }
@@ -335,6 +332,13 @@ impl<T> Asset<T> {
   #[cfg_attr(not(debug_assertions), allow(unused))]
   pub fn is_loading(&self) -> bool {
     matches!(self, Self::Loading)
+  }
+
+  pub fn from_result(item: anyhow::Result<T>) -> Self {
+    match item {
+      Ok(item) => Self::Loaded(item),
+      Err(error) => Self::Failed(error),
+    }
   }
 }
 
