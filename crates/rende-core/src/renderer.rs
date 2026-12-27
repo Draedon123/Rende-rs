@@ -239,7 +239,7 @@ impl Renderer {
     self.asset_manager.add_texture(texture)
   }
 
-  pub fn add_texture_by_path(&mut self, path: &str) -> anyhow::Result<AssetHandle<Texture>> {
+  pub fn add_texture_by_path(&mut self, path: &str) -> AssetHandle<Texture> {
     self
       .asset_manager
       .load_texture_from_path(String::from(path), self.device.clone())

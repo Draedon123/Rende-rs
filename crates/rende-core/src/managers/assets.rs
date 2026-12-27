@@ -26,9 +26,6 @@ pub struct AssetManager {
   materials: AssetManagerSingle<Box<dyn Material>, dyn Material>,
   samplers: SamplerManager,
   default_sampler_descriptor: SamplerDescriptorNoLabel,
-
-  tx: mpsc::Sender<(AssetHandle<Texture>, Asset<Texture>)>,
-  rx: mpsc::Receiver<(AssetHandle<Texture>, Asset<Texture>)>,
 }
 
 impl AssetManager {
@@ -40,16 +37,12 @@ impl AssetManager {
       .get_or_create_sampler_with_descriptor(Some("Default"), device, default_sampler_descriptor)
       .expect("Default sampler should be valid");
 
-    let (tx, rx) = mpsc::channel::<(AssetHandle<Texture>, Asset<Texture>)>();
-
     Self {
       meshes: AssetManagerSingle::new(),
       textures: AssetManagerSingle::new(),
       materials: AssetManagerSingle::new(),
       samplers,
       default_sampler_descriptor,
-      tx,
-      rx,
     }
   }
 
@@ -69,50 +62,17 @@ impl AssetManager {
   }
 
   pub(crate) fn check_loaded_textures(&mut self) {
-    while let Ok((handle, result)) = self.rx.try_recv() {
-      if let Asset::Failed(error) = &result {
-        log::error!("Failed to load texture: {error}");
-        self.textures.remove(&handle);
-      }
-
-      #[cfg(debug_assertions)]
-      if result.is_loading() {
-        log::error!("AssetManager::check_loaded_textures: texture should not be in Loading state");
-        continue;
-      }
-
-      self.textures.set(handle, result);
-    }
+    self.textures.check_loaded();
   }
 
   pub fn load_texture_from_path(
     &mut self,
     path: String,
     device: Arc<wgpu::Device>,
-  ) -> anyhow::Result<AssetHandle<Texture>> {
-    let handle = self.textures.new_unloaded();
-    let tx = self.tx.clone();
-
-    #[cfg(not(target_arch = "wasm32"))]
-    {
-      std::thread::Builder::new()
-        .name(format!("Texture Loader: {path}"))
-        .spawn(move || {
-          pollster::block_on(Self::load_texture_from_path_async(
-            tx, &path, handle, device,
-          ));
-        })
-        .unwrap();
-    }
-
-    #[cfg(target_arch = "wasm32")]
-    {
-      wasm_bindgen_futures::spawn_local(async move {
-        Self::load_texture_from_path_async(tx, &path, handle, device).await;
-      });
-    }
-
-    Ok(handle)
+  ) -> AssetHandle<Texture> {
+    self.textures.load_async(|tx, handle| async move {
+      Self::load_texture_from_path_async(tx, &path, handle, device).await
+    })
   }
 
   async fn load_texture_from_path_async(
@@ -231,13 +191,20 @@ impl AssetManager {
 pub struct AssetManagerSingle<V, K: ?Sized = V> {
   items: naga::FastHashMap<AssetHandle<K>, Asset<V>>,
   next_id: usize,
+
+  tx: mpsc::Sender<(AssetHandle<K>, Asset<V>)>,
+  rx: mpsc::Receiver<(AssetHandle<K>, Asset<V>)>,
 }
 
 impl<V, K: ?Sized> AssetManagerSingle<V, K> {
   pub fn new() -> Self {
+    let (tx, rx) = mpsc::channel();
+
     Self {
       items: naga::FastHashMap::default(),
       next_id: 0,
+      tx,
+      rx,
     }
   }
 
@@ -280,6 +247,23 @@ impl<V, K: ?Sized> AssetManagerSingle<V, K> {
     self.items.remove(handle)
   }
 
+  pub fn check_loaded(&mut self) {
+    while let Ok((handle, result)) = self.rx.try_recv() {
+      if let Asset::Failed(error) = &result {
+        log::error!("Failed to load asset: {error}");
+        self.remove(&handle);
+      }
+
+      #[cfg(debug_assertions)]
+      if result.is_loading() {
+        log::error!("AssetManagerSingle::check_loaded: asset should not be in Loading state");
+        continue;
+      }
+
+      self.set(handle, result);
+    }
+  }
+
   #[cfg_attr(not(debug_assertions), allow(unused))]
   pub fn iter(&self) -> impl Iterator<Item = (&AssetHandle<K>, &Asset<V>)> {
     self.items.iter()
@@ -290,6 +274,40 @@ impl<V, K: ?Sized> AssetManagerSingle<V, K> {
     self
       .iter()
       .filter_map(|(handle, asset)| Some((handle, asset.inner()?)))
+  }
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+impl<V: Send + 'static, K: ?Sized + Send + 'static> AssetManagerSingle<V, K> {
+  pub fn load_async<F, Fut>(&mut self, load: F) -> AssetHandle<K>
+  where
+    F: FnOnce(mpsc::Sender<(AssetHandle<K>, Asset<V>)>, AssetHandle<K>) -> Fut + Send + 'static,
+    Fut: Future<Output = ()> + Send + 'static,
+  {
+    let tx = self.tx.clone();
+    let handle = self.new_unloaded();
+
+    std::thread::Builder::new()
+      .spawn(move || pollster::block_on(load(tx, handle)))
+      .unwrap();
+
+    handle
+  }
+}
+
+#[cfg(target_arch = "wasm32")]
+impl<V, K: ?Sized> AssetManagerSingle<V, K> {
+  pub fn load_async<F, Fut>(&mut self, load: F) -> AssetHandle<K>
+  where
+    F: FnOnce(mpsc::Sender<(AssetHandle<K>, Asset<V>)>, AssetHandle<K>) -> Fut,
+    Fut: Future<Output = ()> + 'static,
+  {
+    let tx = self.tx.clone();
+    let handle = self.new_unloaded();
+
+    wasm_bindgen_futures::spawn_local(load(tx, handle));
+
+    handle
   }
 }
 

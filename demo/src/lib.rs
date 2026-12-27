@@ -79,9 +79,7 @@ fn initialise_scene(renderer: &mut Renderer) {
       .build(),
   );
 
-  let pavement_texture = renderer
-    .add_texture_by_path("./assets/pavement.jpg")
-    .unwrap();
+  let pavement_texture = renderer.add_texture_by_path("./assets/pavement.jpg");
   let pavement_material = renderer.add_material(
     PbrMaterial::builder()
       .diffuse_texture(pavement_texture)
