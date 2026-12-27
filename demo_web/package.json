@@ -4,5 +4,6 @@
   "type": "module",
   "dependencies": {
     "terser": "^5.51.4"
-  }
+  },
+  "license": "MIT OR Apache-2.0"
 }
