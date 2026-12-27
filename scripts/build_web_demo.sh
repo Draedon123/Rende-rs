@@ -11,18 +11,18 @@ if [[ "$PWD" == */scripts ]]; then
   cd ../
 fi
 
-rm -rf ./demo-web/static
-wasm-pack build $build_mode --target web --no-typescript --out-dir ../demo-web/static --no-gitignore ./demo
-rm ./demo-web/static/package.json
+rm -rf ./demo_web/static
+wasm-pack build $build_mode --target web --no-typescript --out-dir ../demo_web/static --no-gitignore ./demo
+rm ./demo_web/static/package.json
 
-rm -rf ./demo-web/assets
-cp -r ./demo/assets ./demo-web/assets
+rm -rf ./demo_web/assets
+cp -r ./demo/assets ./demo_web/assets
 
 if [[ $1 == "release" ]] then
   echo ""
   echo "Minifying generated .js files"
 
-  cd demo-web
+  cd demo_web
 
   terser_settings="--module"
   pnpm exec terser ./static/demo.js -o ./static/demo.js $terser_settings

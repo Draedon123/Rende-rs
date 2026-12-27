@@ -8,7 +8,7 @@ on:
     branches:
       - master
     paths:
-      - demo-web/**/*
+      - demo_web/**/*
 
   workflow_dispatch:
 
@@ -22,10 +22,10 @@ jobs:
         with:
           fetch-depth: 0
 
-      - name: Deploy demo-web folder to gh-pages branch
+      - name: Deploy demo_web folder to gh-pages branch
         uses: JamesIves/github-pages-deploy-action@v4
         with:
           branch: gh-pages
-          folder: demo-web
+          folder: demo_web
           clean: true
           commit-message: "Deploy new build from main"

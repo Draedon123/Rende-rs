@@ -1,6 +1,6 @@
 #!/bin/sh
 # assume we are in the project root...
-demo_path="demo-web"
+demo_path="demo_web"
 
 # cd up to the project root if we're in the "scripts" directory
 if [[ "$PWD" == */scripts ]]; then
@@ -13,4 +13,4 @@ if [[ -n $1 ]]; then
   port=$1
 fi
 
-python3 -m http.server -d demo-web --bind 127.0.0.1 $port
+python3 -m http.server -d demo_web --bind 127.0.0.1 $port
