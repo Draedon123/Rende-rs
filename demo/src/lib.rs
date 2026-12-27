@@ -180,13 +180,15 @@ fn initialise_scene(renderer: &mut Renderer) {
     floor_transform,
   ));
 
-  let dragon_mesh = renderer.add_mesh(
-    Some("Stanford Dragon Mesh"),
-    rende_loaders::ObjLoader::new(include_str!("../assets/stanford_dragon.obj"))
+  let dragon_mesh = renderer.load_mesh_with(|| async move {
+    log::info!("Loading");
+    let file_contents = rende_rs::fs::read_to_string_async("./assets/stanford_dragon.obj").await?;
+    log::info!("Loaded");
+
+    rende_loaders::ObjLoader::new(&file_contents)
       .use_computed_normals()
       .parse()
-      .unwrap(),
-  );
+  });
 
   let dragon_texture = renderer
     .add_unbuilt_texture(TextureBuilder::from_rgb(255, 255, 255))

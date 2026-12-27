@@ -231,6 +231,24 @@ impl Renderer {
       .add_mesh(label, mesh, &self.device, &mut self.buffer_allocator)
   }
 
+  #[cfg(target_arch = "wasm32")]
+  pub fn load_mesh_with<F, Fut>(&mut self, load: F) -> AssetHandle<GpuMesh>
+  where
+    F: FnOnce() -> Fut + 'static,
+    Fut: Future<Output = anyhow::Result<MeshData>> + 'static,
+  {
+    self.asset_manager.load_mesh_with(load)
+  }
+
+  #[cfg(not(target_arch = "wasm32"))]
+  pub fn load_mesh_with<F, Fut>(&mut self, load: F) -> AssetHandle<GpuMesh>
+  where
+    F: FnOnce() -> Fut + Send + 'static,
+    Fut: Future<Output = anyhow::Result<MeshData>> + Send + 'static,
+  {
+    self.asset_manager.load_mesh_with(load)
+  }
+
   pub fn add_unbuilt_texture(
     &mut self,
     builder: TextureBuilder,
@@ -291,7 +309,9 @@ impl Renderer {
   }
 
   pub fn update(&mut self, event_loop: &winit::event_loop::ActiveEventLoop) -> f32 {
-    self.asset_manager.check_loaded_textures();
+    self
+      .asset_manager
+      .check_loaded_assets(&self.device, &mut self.buffer_allocator);
 
     let now = web_time::Instant::now();
     let dt_s = (now - self.last_frame).as_secs_f32();
@@ -449,7 +469,7 @@ impl Renderer {
       };
 
       let Some(mesh) = self.asset_manager.get_mesh(&mesh_renderer.mesh_handle) else {
-        log::error!(
+        log::warn!(
           "Mesh \"{:?}\" not found for mesh renderer with label \"{:?}\"",
           mesh_renderer.mesh_handle,
           mesh_renderer.label

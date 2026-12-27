@@ -22,7 +22,7 @@ use crate::{
 use anyhow::anyhow;
 
 pub struct AssetManager {
-  meshes: AssetManagerSingle<GpuMesh>,
+  meshes: AssetManagerSingle<GpuMesh, GpuMesh, MeshData>,
   textures: AssetManagerSingle<Texture>,
   materials: AssetManagerSingle<Box<dyn Material>, dyn Material>,
   samplers: SamplerManager,
@@ -58,12 +58,51 @@ impl AssetManager {
     self.meshes.add_loaded(gpu_mesh)
   }
 
+  #[cfg(target_arch = "wasm32")]
+  pub fn load_mesh_with<F, Fut>(&mut self, load: F) -> AssetHandle<GpuMesh>
+  where
+    F: FnOnce() -> Fut + 'static,
+    Fut: Future<Output = anyhow::Result<MeshData>> + 'static,
+  {
+    self.meshes.load_async(|| async move { load().await })
+  }
+
+  #[cfg(not(target_arch = "wasm32"))]
+  pub fn load_mesh_with<F, Fut>(&mut self, load: F) -> AssetHandle<GpuMesh>
+  where
+    F: FnOnce() -> Fut + Send + 'static,
+    Fut: Future<Output = anyhow::Result<MeshData>> + Send + 'static,
+  {
+    self.meshes.load_async(|| async move { load().await })
+  }
+
   pub fn add_texture(&mut self, texture: Texture) -> AssetHandle<Texture> {
     self.textures.add_loaded(texture)
   }
 
-  pub(crate) fn check_loaded_textures(&mut self) {
-    self.textures.check_loaded();
+  pub(crate) fn check_loaded_assets(
+    &mut self,
+    device: &wgpu::Device,
+    buffer_allocator: &mut BufferAllocator,
+  ) {
+    for (handle, texture) in self.textures.get_loaded().collect::<Vec<_>>() {
+      self.textures.set(handle, texture);
+    }
+
+    for (handle, mesh_data) in self.meshes.get_loaded().collect::<Vec<_>>() {
+      match mesh_data {
+        Asset::Loaded(data) => {
+          let gpu_mesh = GpuMesh::new(None, data, device, buffer_allocator);
+          self.meshes.set(handle, Asset::Loaded(gpu_mesh));
+        }
+        Asset::Failed(error) => {
+          log::error!("Failed to load mesh: {error}");
+        }
+        Asset::Loading => {
+          log::error!("Mesh should be loaded");
+        }
+      }
+    }
   }
 
   pub fn load_texture_from_path(
@@ -180,15 +219,15 @@ impl AssetManager {
   }
 }
 
-pub struct AssetManagerSingle<V, K: ?Sized = V> {
+pub struct AssetManagerSingle<V, K: ?Sized = V, A = V> {
   items: naga::FastHashMap<AssetHandle<K>, Asset<V>>,
   next_id: usize,
 
-  tx: mpsc::Sender<(AssetHandle<K>, Asset<V>)>,
-  rx: mpsc::Receiver<(AssetHandle<K>, Asset<V>)>,
+  tx: mpsc::Sender<(AssetHandle<K>, Asset<A>)>,
+  rx: mpsc::Receiver<(AssetHandle<K>, Asset<A>)>,
 }
 
-impl<V, K: ?Sized> AssetManagerSingle<V, K> {
+impl<V, K: ?Sized, A> AssetManagerSingle<V, K, A> {
   pub fn new() -> Self {
     let (tx, rx) = mpsc::channel();
 
@@ -239,21 +278,8 @@ impl<V, K: ?Sized> AssetManagerSingle<V, K> {
     self.items.remove(handle)
   }
 
-  pub fn check_loaded(&mut self) {
-    while let Ok((handle, result)) = self.rx.try_recv() {
-      if let Asset::Failed(error) = &result {
-        log::error!("Failed to load asset: {error}");
-        self.remove(&handle);
-      }
-
-      #[cfg(debug_assertions)]
-      if result.is_loading() {
-        log::error!("AssetManagerSingle::check_loaded: asset should not be in Loading state");
-        continue;
-      }
-
-      self.set(handle, result);
-    }
+  pub fn get_loaded(&self) -> impl Iterator<Item = (AssetHandle<K>, Asset<A>)> + use<'_, V, K, A> {
+    self.rx.try_iter()
   }
 
   #[cfg_attr(not(debug_assertions), allow(unused))]
@@ -270,11 +296,11 @@ impl<V, K: ?Sized> AssetManagerSingle<V, K> {
 }
 
 #[cfg(not(target_arch = "wasm32"))]
-impl<V: Send + 'static, K: ?Sized + Send + 'static> AssetManagerSingle<V, K> {
+impl<V: Send + 'static, K: ?Sized + Send + 'static, A: Send + 'static> AssetManagerSingle<V, K, A> {
   pub fn load_async<F, Fut>(&mut self, load: F) -> AssetHandle<K>
   where
     F: FnOnce() -> Fut + Send + 'static,
-    Fut: Future<Output = anyhow::Result<V>> + Send + 'static,
+    Fut: Future<Output = anyhow::Result<A>> + Send + 'static,
   {
     let tx = self.tx.clone();
     let handle = self.new_unloaded();
@@ -293,11 +319,11 @@ impl<V: Send + 'static, K: ?Sized + Send + 'static> AssetManagerSingle<V, K> {
 }
 
 #[cfg(target_arch = "wasm32")]
-impl<V: 'static, K: ?Sized + 'static> AssetManagerSingle<V, K> {
+impl<V: 'static, K: ?Sized + 'static, A: 'static> AssetManagerSingle<V, K, A> {
   pub fn load_async<F, Fut>(&mut self, load: F) -> AssetHandle<K>
   where
     F: FnOnce() -> Fut + 'static,
-    Fut: Future<Output = anyhow::Result<V>> + 'static,
+    Fut: Future<Output = anyhow::Result<A>> + 'static,
   {
     let tx = self.tx.clone();
     let handle = self.new_unloaded();
@@ -330,11 +356,6 @@ impl<T> Asset<T> {
       Self::Loaded(asset) => Some(asset),
       Self::Failed(_) | Self::Loading => None,
     }
-  }
-
-  #[cfg_attr(not(debug_assertions), allow(unused))]
-  pub fn is_loading(&self) -> bool {
-    matches!(self, Self::Loading)
   }
 
   pub fn from_result(item: anyhow::Result<T>) -> Self {

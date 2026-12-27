@@ -1,3 +1,5 @@
+use std::ops::Deref;
+
 use crate::{
   managers::{AssetHandle, BufferAllocator},
   rendering::{buffer::GpuBuffer, meshes::vertex::VertexLayout},
@@ -21,13 +23,13 @@ impl GpuMesh {
   pub fn new(
     label: Option<&str>,
     data: MeshData,
-    device: &wgpu::Device,
+    device: impl Deref<Target = wgpu::Device>,
     buffer_allocator: &mut BufferAllocator,
   ) -> Self {
     // TODO: different labels for vertex and index buffers
     let vertex_buffer_handle = buffer_allocator.create_with_data(
       label,
-      device,
+      device.deref(),
       &data.vertex_data,
       wgpu::BufferUsages::VERTEX,
     );
@@ -36,7 +38,7 @@ impl GpuMesh {
       (
         buffer_allocator.create_with_data(
           label,
-          device,
+          device.deref(),
           indices.as_u8_slice(),
           wgpu::BufferUsages::INDEX,
         ),

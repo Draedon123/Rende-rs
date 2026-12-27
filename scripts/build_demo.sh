@@ -15,7 +15,8 @@ rm -rf ./demo-web/static
 wasm-pack build $build_mode --target web --no-typescript --out-dir ../demo-web/static --no-gitignore ./demo
 rm ./demo-web/static/package.json
 
-cp -rf ./demo/assets ./demo-web/assets
+rm -rf ./demo-web/assets
+cp -r ./demo/assets ./demo-web/assets
 
 if [[ $1 == "release" ]] then
   echo ""
