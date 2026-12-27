@@ -10,7 +10,7 @@ use rende_rs::{
     TextureBuilder,
     materials::PbrMaterial,
     meshes::{
-      MeshRenderer,
+      MeshRenderer, WindingDirection,
       primitives::{self, Plane},
     },
   },
@@ -47,11 +47,15 @@ struct SpinningCube(Vec3, f32);
 #[derive(Component)]
 struct BobbingSphere(f32, f32);
 
+#[derive(Component)]
+struct Dragon;
+
 pub fn configure_app(app: &mut App) {
   app
     .on_start(initialise_scene)
     .on_update(update_spinning_cubes)
-    .on_update(update_bobbing_spheres);
+    .on_update(update_bobbing_spheres)
+    .on_update(update_dragon);
 }
 
 fn initialise_scene(renderer: &mut Renderer) {
@@ -94,7 +98,7 @@ fn initialise_scene(renderer: &mut Renderer) {
         Some(String::from("Spinning Cube 1")),
         cube_mesh,
         pavement_material,
-        Transform::from_xyz(-1.5, 0.0, -1.5),
+        Transform::from_xyz(-3.0, 0.0, -3.0),
       ),
     ),
     (
@@ -103,7 +107,7 @@ fn initialise_scene(renderer: &mut Renderer) {
         Some(String::from("Spinning Cube 2")),
         cube_mesh,
         pavement_material,
-        Transform::from_xyz(1.5, 0.0, 1.5),
+        Transform::from_xyz(3.0, 0.0, 3.0),
       ),
     ),
   ];
@@ -115,7 +119,7 @@ fn initialise_scene(renderer: &mut Renderer) {
         Some(String::from("Bobbing Sphere 1")),
         sphere_mesh,
         pavement_material,
-        Transform::from_xyz(-1.5, 0.0, 1.5),
+        Transform::from_xyz(-3.0, 0.0, 3.0),
       ),
     ),
     (
@@ -124,7 +128,7 @@ fn initialise_scene(renderer: &mut Renderer) {
         Some(String::from("Bobbing Sphere 2")),
         sphere_mesh,
         pavement_material,
-        Transform::from_xyz(1.5, 0.0, -1.5),
+        Transform::from_xyz(3.0, 0.0, -3.0),
       ),
     ),
   ];
@@ -200,17 +204,21 @@ fn initialise_scene(renderer: &mut Renderer) {
       .unwrap(),
   );
 
-  renderer.world.spawn_with(MeshRenderer::new(
-    Some(String::from("Stanford Dragon")),
-    dragon_mesh,
-    dragon_material,
-    Transform::from_xyz(0.0, 0.0, 0.0).with_scale(Vec3::splat(0.01)),
+  renderer.world.spawn_with((
+    Dragon,
+    MeshRenderer::new(
+      Some(String::from("Stanford Dragon")),
+      dragon_mesh,
+      dragon_material,
+      Transform::from_xyz(0.0, 0.0, 0.0).with_scale(Vec3::splat(0.02)),
+    )
+    .with_winding_direction(WindingDirection::Cw),
   ));
 }
 
 fn initialise_camera(world: &mut World) {
   world.spawn_with(Camera::new(
-    Transform::from_position(Vec3::new(0.0, 0.0, -5.0)),
+    Transform::from_position(Vec3::new(0.0, 0.0, -10.0)),
     Projection::Perspective {
       vertical_fov_deg: 60.0,
       // will be automatically set by the engine
@@ -242,5 +250,17 @@ fn update_bobbing_spheres(renderer: &mut Renderer, dt_s: f32) {
     mesh.transform.set_y((bob_time * bob_speed).sin());
 
     bob.1 += dt_s;
+  }
+}
+
+fn update_dragon(renderer: &mut Renderer, dt_s: f32) {
+  let dragon = renderer
+    .world
+    .query_single::<(&Dragon, &mut MeshRenderer)>();
+
+  if let Some((_, (_, dragon))) = dragon {
+    dragon
+      .transform
+      .rotate(Quat::from_axis_angle(Vec3::Y, dt_s));
   }
 }

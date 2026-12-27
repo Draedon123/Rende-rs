@@ -3,7 +3,11 @@ use naga::FastHashMap;
 
 use crate::{
   managers::{AssetHandle, AssetManager},
-  rendering::{Texture, materials::Material, meshes::vertex::VertexLayout},
+  rendering::{
+    Texture,
+    materials::Material,
+    meshes::{GpuMesh, MeshRenderer, WindingDirection, vertex::VertexLayout},
+  },
 };
 
 pub struct RenderPipelineManager {
@@ -24,7 +28,8 @@ impl RenderPipelineManager {
   }
 
   pub fn pipeline_config(
-    vertex_layout: VertexLayout,
+    mesh_renderer: &MeshRenderer,
+    mesh: &GpuMesh,
     material: &dyn Material,
   ) -> anyhow::Result<RenderPipelineConfig> {
     let shader_id = material.shader_id();
@@ -33,20 +38,23 @@ impl RenderPipelineManager {
     Ok(RenderPipelineConfig {
       shader: shader_id,
       bind_group_layout: bind_group_id,
-      vertex_layout,
+      // TODO: don't clone every time
+      vertex_layout: mesh.data.vertex_layout.clone(),
       textures: material.textures_used(),
       samplers: material.samplers_used(),
+      winding_direction: mesh_renderer.winding_direction,
     })
   }
 
   pub fn get_or_create_from_material(
     &mut self,
     material: &dyn Material,
-    vertex_layout: VertexLayout,
+    mesh_renderer: &MeshRenderer,
+    mesh: &GpuMesh,
     device: &wgpu::Device,
     asset_manager: &AssetManager,
   ) -> anyhow::Result<Option<(&wgpu::RenderPipeline, &wgpu::BindGroup)>> {
-    let config = Self::pipeline_config(vertex_layout, material)?;
+    let config = Self::pipeline_config(mesh_renderer, mesh, material)?;
 
     let shader_entry = self.shaders.entry(config.shader);
     if let Entry::Vacant(entry) = shader_entry {
@@ -156,7 +164,7 @@ impl RenderPipelineManager {
         primitive: wgpu::PrimitiveState {
           topology: wgpu::PrimitiveTopology::TriangleList,
           strip_index_format: None,
-          front_face: wgpu::FrontFace::Ccw,
+          front_face: config.winding_direction.into(),
           cull_mode: Some(wgpu::Face::Back),
           unclipped_depth: false,
           polygon_mode: wgpu::PolygonMode::Fill,
@@ -188,6 +196,7 @@ pub struct RenderPipelineConfig {
   vertex_layout: VertexLayout,
   textures: Vec<AssetHandle<Texture>>,
   samplers: Vec<AssetHandle<wgpu::Sampler>>,
+  winding_direction: WindingDirection,
 }
 
 #[derive(Clone, Copy, Debug, Hash, PartialEq, Eq)]

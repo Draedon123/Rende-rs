@@ -481,8 +481,8 @@ impl Renderer {
         .render_pipeline_manager
         .get_or_create_from_material(
           material,
-          // TODO: don't clone every time
-          mesh.data.vertex_layout.clone(),
+          mesh_renderer,
+          mesh,
           &self.device,
           &self.asset_manager,
         ) {
