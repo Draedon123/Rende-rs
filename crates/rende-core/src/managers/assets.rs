@@ -1,9 +1,10 @@
-use std::{
-  fmt::Debug,
-  hash::Hash,
-  marker::PhantomData,
-  sync::{Arc, mpsc},
-};
+use std::{fmt::Debug, hash::Hash, marker::PhantomData, sync::mpsc};
+
+#[cfg(not(target_arch = "wasm32"))]
+use std::sync::Arc;
+
+#[cfg(target_arch = "wasm32")]
+use std::rc::Rc;
 
 use crate::{
   managers::{
@@ -68,7 +69,8 @@ impl AssetManager {
   pub fn load_texture_from_path(
     &mut self,
     path: String,
-    device: Arc<wgpu::Device>,
+    #[cfg(target_arch = "wasm32")] device: Rc<wgpu::Device>,
+    #[cfg(not(target_arch = "wasm32"))] device: Arc<wgpu::Device>,
   ) -> AssetHandle<Texture> {
     self
       .textures
@@ -77,7 +79,8 @@ impl AssetManager {
 
   async fn load_texture_from_path_async(
     path: &str,
-    device: Arc<wgpu::Device>,
+    #[cfg(target_arch = "wasm32")] device: Rc<wgpu::Device>,
+    #[cfg(not(target_arch = "wasm32"))] device: Arc<wgpu::Device>,
   ) -> anyhow::Result<Texture> {
     let file_contents = rende_fs::read_async(path).await;
 

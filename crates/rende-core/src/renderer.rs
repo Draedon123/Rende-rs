@@ -1,4 +1,8 @@
-use std::{num::NonZeroU64, sync::Arc};
+use std::num::NonZeroU64;
+use std::sync::Arc;
+
+#[cfg(target_arch = "wasm32")]
+use std::rc::Rc;
 
 use glam::Vec3;
 use rende_ecs::World;
@@ -16,8 +20,12 @@ use crate::{
 };
 
 pub struct Renderer {
-  surface: wgpu::Surface<'static>,
+  #[cfg(not(target_arch = "wasm32"))]
   device: Arc<wgpu::Device>,
+  #[cfg(target_arch = "wasm32")]
+  device: Rc<wgpu::Device>,
+
+  surface: wgpu::Surface<'static>,
   queue: wgpu::Queue,
   config: wgpu::SurfaceConfiguration,
   is_surface_configured: bool,
@@ -179,9 +187,8 @@ impl Renderer {
     });
 
     Ok(Self {
+      device: device.into(),
       surface,
-      #[cfg_attr(target_arch = "wasm32", allow(clippy::arc_with_non_send_sync))]
-      device: Arc::new(device),
       queue,
       config,
       is_surface_configured: false,
